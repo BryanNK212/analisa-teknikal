@@ -255,6 +255,14 @@ _KALIMAT = [
      r"the plan is cancelled on a close below the Stop."),
     (r"Paling ideal membeli saat harga terkoreksi ke area beli; rencana batal jika close di bawah Stop\.",
      "Best to buy on a pullback into the buy zone; the plan is cancelled on a close below the Stop."),
+    (r"Harga ([\d,]+) ATR di atas area beli — jangan kejar harga\. Tunggu koreksi ke area beli \(dekat support/EMA21\); "
+     r"rencana batal jika close di bawah Stop\.",
+     lambda m: f"Price is {m.group(1).replace(',', '.')} ATR above the buy zone — don't chase. Wait for a pullback to the buy zone "
+               "(near support/EMA21); the plan is cancelled on a close below the Stop."),
+    (r"Harga dekat support/EMA21, tetapi RSI (\d+) tinggi: beli bertahap, jangan sekaligus; rencana batal jika close di bawah Stop\.",
+     r"Price is near support/EMA21 but RSI \1 is high: buy in stages, not all at once; the plan is cancelled on a close below the Stop."),
+    (r"Harga dekat support/EMA21 \(di area beli\): beli bertahap; rencana batal jika close di bawah Stop\.",
+     "Price is near support/EMA21 (in the buy zone): buy in stages; the plan is cancelled on a close below the Stop."),
     (r"Harga di area tertinggi: tidak ada resistance historis, target memakai kelipatan risiko \(R\)\.",
      "Price is at its highs: no historical resistance, so targets use multiples of risk (R)."),
     (r"R:R ke target pertama di bawah 1,5: lebih baik membeli lebih dekat ke support supaya risikonya kecil\.",
@@ -373,6 +381,8 @@ def aksi_en(r: dict) -> str:
     p = r["plan"]
     if p["bias"] == "long":
         awal = "Early reversal, trend still down." if r.get("lawan_tren") else "Trend supportive."
+        if r.get("price") is not None and float(r["price"]) > float(p["entry_zone"][1]) * 1.002:
+            return f"{awal} Wait for a pullback to the buy zone {fp(p['entry_zone'][0], mk)}–{fp(p['entry_zone'][1], mk)}; stop on a close < {fp(p['stop_loss'], mk)}."
         return f"{awal} Buy zone {fp(p['entry_zone'][0], mk)}–{fp(p['entry_zone'][1], mk)}; stop on a close < {fp(p['stop_loss'], mk)}."
     if p["bias"] == "short":
         tg = fp(p["targets"][0], mk) if p.get("targets") else "-"
@@ -470,7 +480,7 @@ def narasi_en(r: dict, simbol: str, bendera: list | None = None, rs: dict | None
               else f"{simbol} is leaning weak: there is no technical reason to buy yet.")
     elif sikap == "beli":
         k0 = (f"{simbol} " + ("is showing early signs of a bullish reversal and is in the buy zone" if lawan else "is in the buy zone")
-              + (", but the setup is less attractive because the target is close" if ra.get("rr_rendah") else "") + ".")
+              + (", with a nearby target 1" if ra.get("rr_rendah") else "") + ".")
     elif sikap == "tunggu_koreksi":
         k0 = (f"{simbol} " + ("is showing early signs of a bullish reversal" if lawan else "is bullish")
               + ", but price is already above the buy zone: better to wait for a pullback.")
@@ -643,7 +653,7 @@ def aset_en(a: dict) -> dict:
         p = a["rencana"]
         e["rencana"] = {**p, "note": teks(p.get("note", ""), mk), "bias_id": BIAS.get(p.get("bias_id"), p.get("bias_id"))}
         try:
-            e["aksi"] = aksi_en({"market": mk, "plan": p, "lawan_tren": "tren masih turun" in str(a.get("label") or "")})
+            e["aksi"] = aksi_en({"market": mk, "plan": p, "price": a.get("harga"), "lawan_tren": "tren masih turun" in str(a.get("label") or "")})
         except (KeyError, TypeError, IndexError):
             pass
     e["rs"] = rs_en(a.get("rs"))
@@ -696,7 +706,7 @@ T_AKSI_EN = {
     "s_jebol_ke": " toward {x}",
     "s_jebol_s": "selling pressure continues", "s_jebol_n": "support",
     "l_zona_k": "Price is in the buy zone {lo}–{hi}",
-    "l_zona_t": "Buying/adding is fine in stages (split into 2–3 buys), not all at once.",
+    "l_zona_t": "Buy/add in stages (split into 2–3 buys), not all at once. To choose assets, the buy score is more reliable than this plan.",
     "l_turun_k": "Price pulls back to the buy zone {lo}–{hi}",
     "l_turun_t": "Buy/add zone. Don't chase at the current price.",
     "l_zona_s": "buy zone", "l_zona_n": "buy zone", "l_masuk_s": "enters the buy zone",
@@ -706,7 +716,7 @@ T_AKSI_EN = {
     "l_t1_k": "Reaches target 1 at {t1}",
     "l_t1_t": "A reasonable area to lock in part of the profit (R:R {rr}).",
     "l_t1_s": "area to take partial profit", "l_t1_n": "target 1",
-    "l_rr_lemah": " Note: target 1 is closer than the stop (R:R {rr}), so this setup is less attractive.",
+    "l_rr_lemah": " Note: target 1 is closer than the stop (R:R {rr}): small gain per trade, so stick to the stop.",
     "w_naik_k": "Close above {naik}",
     "w_naik_t": "Upward direction confirmed; only then build a buy plan.",
     "w_naik_s": "upward direction confirmed", "w_naik_n": "upside trigger",

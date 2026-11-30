@@ -469,6 +469,8 @@ def teks_aksi(r: dict) -> str:
     p = r["plan"]
     if p["bias"] == "long":
         awal = "Pembalikan awal, tren masih turun." if r.get("lawan_tren") else "Tren mendukung."
+        if r["price"] > float(p["entry_zone"][1]) * 1.002:
+            return f"{awal} Tunggu koreksi ke area beli {fp(p['entry_zone'][0])}–{fp(p['entry_zone'][1])}; stop bila close < {fp(p['stop_loss'])}."
         return f"{awal} Area beli {fp(p['entry_zone'][0])}–{fp(p['entry_zone'][1])}; stop bila close < {fp(p['stop_loss'])}."
     if p["bias"] == "short":
         tg = fp(p["targets"][0]) if p["targets"] else "-"

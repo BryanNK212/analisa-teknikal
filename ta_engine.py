@@ -28,7 +28,7 @@ from urllib.parse import quote
 
 import numpy as np
 
-VERSION = "1.4.2"
+VERSION = "1.4.3"
 NAN = float("nan")
 
 # =============================================================================
@@ -1558,13 +1558,20 @@ def trade_plan(price, a, score, sup, res, pats, market, rsi_v=None, ema21_v=None
     if score >= 20:
         near_sup = next((s for s in sup_p if price - s <= 3 * a), None)
         overbought = bool(rsi_v and rsi_v >= 70)
-        if overbought:
-            entry_hi = price - 0.5 * a
-            entry_lo = min(max(ema21_v or price - 2 * a, price - 2.5 * a), entry_hi - 0.5 * a)
-        else:
-            entry_hi = price
+        # 1.4.3: area beli = level terdekat di bawah harga (S1 atau EMA21, yang lebih tinggi) sampai +1 ATR di atasnya.
+        # Dulu batas atasnya selalu harga sekarang, jadi hampir setiap rencana berstatus "di area beli". Uji 30 Nov
+        # (46 aset, ±2 tahun): rencana dengan harga > 1 ATR di atas S1/EMA21 paling buruk (−0,09R; > 1,5 ATR −0,15R)
+        # dibanding yang dekat (−0,02R); RSI ≥ 70 tidak lebih buruk (+0,03R), jadi bukan lagi alasan menunggu.
+        s1 = sup_p[0] if sup_p else None
+        dasar = max([x for x in (s1, ema21_v) if x is not None and x < price], default=None)
+        if dasar is None or (ema21_v is not None and ema21_v >= price):
+            # harga di/bawah EMA21 atau tanpa level di bawahnya: area dari harga turun ±1 ATR
             entry_lo = max(near_sup or price - a, price - a)
-        ref = (entry_lo + entry_hi) / 2 if overbought else price
+            entry_hi = price
+        else:
+            entry_lo, entry_hi = dasar, dasar + a
+        di_area = price <= entry_hi * 1.002
+        ref = price if di_area else (entry_lo + entry_hi) / 2
         stop = (near_sup - 0.5 * a) if (near_sup and near_sup < entry_lo) else entry_lo - 1.0 * a
         stop = min(stop, entry_lo - 0.5 * a, ref - 1.0 * a)
         risk = ref - stop
@@ -1576,15 +1583,16 @@ def trade_plan(price, a, score, sup, res, pats, market, rsi_v=None, ema21_v=None
             x = rp(ref + risk * mult)
             if x not in tg and x > ref:
                 tg = sorted(tg + [x])
-        if overbought:
-            note = (f"RSI {rsi_v:.0f} sudah overbought — jangan kejar harga. Tunggu koreksi ke area beli (sekitar EMA21) "
-                    "dan pastikan harga memantul; rencana batal jika close di bawah Stop.")
+        if not di_area:
+            jarak = f"{(price - entry_hi) / a:.1f}".replace(".", ",")
+            note = (f"Harga {jarak} ATR di atas area beli — jangan kejar harga. Tunggu koreksi ke area beli "
+                    "(dekat support/EMA21); rencana batal jika close di bawah Stop.")
+        elif overbought:
+            note = f"Harga dekat support/EMA21, tetapi RSI {rsi_v:.0f} tinggi: beli bertahap, jangan sekaligus; rencana batal jika close di bawah Stop."
         else:
-            note = "Paling ideal membeli saat harga terkoreksi ke area beli; rencana batal jika close di bawah Stop."
+            note = "Harga dekat support/EMA21 (di area beli): beli bertahap; rencana batal jika close di bawah Stop."
         if not res and not (high52 and high52 > price + 0.5 * a):
             note += " Harga di area tertinggi: tidak ada resistance historis, target memakai kelipatan risiko (R)."
-        if tg and (tg[0] - ref) / risk < 1.5:
-            note += " R:R ke target pertama di bawah 1,5: lebih baik membeli lebih dekat ke support supaya risikonya kecil."
         return {"bias": "long", "bias_id": "Beli saat koreksi",
                 "entry_zone": [rp(entry_lo), rp(entry_hi)], "entry_ref": rp(ref), "stop_loss": rp(stop), "targets": tg[:3],
                 "risk_pct": round(risk / ref * 100, 2),

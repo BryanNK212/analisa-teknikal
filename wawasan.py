@@ -435,7 +435,7 @@ T_AKSI_ID = {
     "s_jebol_ke": " ke sekitar {x}",
     "s_jebol_s": "tekanan turun berlanjut", "s_jebol_n": "support",
     "l_zona_k": "Harga di area beli {lo}–{hi}",
-    "l_zona_t": "Boleh beli/tambah bertahap (dibagi 2–3 kali), jangan sekaligus.",
+    "l_zona_t": "Beli/tambah bertahap (dibagi 2–3 kali), jangan sekaligus. Untuk memilih aset, skor beli lebih bisa diandalkan daripada rencana ini.",
     "l_turun_k": "Harga turun ke area beli {lo}–{hi}",
     "l_turun_t": "Area beli/tambah. Jangan mengejar di harga sekarang.",
     "l_zona_s": "area beli", "l_zona_n": "area beli", "l_masuk_s": "masuk area beli",
@@ -445,7 +445,7 @@ T_AKSI_ID = {
     "l_t1_k": "Mencapai target 1 di {t1}",
     "l_t1_t": "Area wajar mengamankan sebagian keuntungan (R:R {rr}).",
     "l_t1_s": "area ambil untung sebagian", "l_t1_n": "target 1",
-    "l_rr_lemah": " Catatan: target 1 lebih dekat daripada stop (R:R {rr}), jadi peluang ini kurang menarik.",
+    "l_rr_lemah": " Catatan: target 1 lebih dekat daripada stop (R:R {rr}): untung per transaksi kecil, jadi disiplin pada stop.",
     "w_naik_k": "Close di atas {naik}",
     "w_naik_t": "Arah naik terkonfirmasi; baru menyusun rencana beli.",
     "w_naik_s": "arah naik terkonfirmasi", "w_naik_n": "pemicu naik",
@@ -638,7 +638,7 @@ def narasi(r: dict, simbol: str, bendera: list | None = None, rs: dict | None = 
               else f"{simbol} cenderung melemah: belum ada alasan teknikal untuk membeli.")
     elif sikap == "beli":
         k0 = (f"{simbol} " + ("mulai menunjukkan pembalikan naik dan berada di area beli" if lawan else "berada di area beli")
-              + (", tapi peluangnya kurang menarik karena target dekat" if ra.get("rr_rendah") else "") + ".")
+              + (", dengan target 1 yang dekat" if ra.get("rr_rendah") else "") + ".")
     elif sikap == "tunggu_koreksi":
         k0 = (f"{simbol} " + ("mulai menunjukkan pembalikan naik" if lawan else "dalam kondisi bullish")
               + ", tapi harga sudah di atas area beli: lebih baik menunggu koreksi.")
@@ -934,7 +934,9 @@ def skor_beli(r_d: dict, r_w: dict | None = None, rs: dict | None = None) -> dic
     # 1. Tren: rata-rata skor 1D dan 1W (−100..100) -> 0..1
     k["tren"] = B["tren"] * _jepit((0.5 * s_d + 0.5 * s_w + 100) / 200)
     # 2. Lokasi: di area beli / dekat support = baik; jauh di atas area beli atau RSI jenuh beli = mengejar harga.
-    #    Catatan 25 Nov: karena batas atas area beli rencana 1D hampir selalu = harga, komponen ini dalam praktik
+    #    30 Nov (mesin 1.4.3): area beli kini S1/EMA21 s.d. +1 ATR, jadi komponen ini benar-benar mengukur jarak harga
+    #    ke area beli. Diuji ulang: kelompok 80–100 +3,3 (IDX +6,7) vs +3,0 bila dikunci ke cara lama, jadi rumus tetap.
+    #    Catatan 25 Nov (sebelum 1.4.3, batas atas area = harga): komponen ini dalam praktik
     #    berarti "rencana beli aktif dan RSI < 70" (20/20) vs RSI ≥ 70 (6/20). Dua rumus kontinu (jarak ke S1/EMA21,
     #    potongan bila menempel di bawah R1) sudah diuji pada data yang sama dan memisahkan hasil 20 hari lebih buruk
     #    (beda kelompok 80–100 vs 0–39: +2,3 rumus ini, +0,3 kontinu, +1,0 dengan potongan R1), jadi rumus ini dipertahankan.
