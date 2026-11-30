@@ -183,6 +183,10 @@ def fraksi_berjalan(kode: str, pasar: str, t_akhir: float, tf: str = "1d", sekar
             m = lk.hour * 60 + lk.minute
             if not sesi_z or m >= sesi_z[-1][2] * 60 + sesi_z[-1][3] + 15 or m < sesi_z[0][0] * 60 + sesi_z[0][1]:
                 return None
+            if tf == "4h":  # 1.4.2: candle 4H terakhir di hari bursa lebih pendek (berakhir saat bursa tutup)
+                tutup = lk.replace(hour=sesi_z[-1][2], minute=sesi_z[-1][3], second=0, microsecond=0).timestamp()
+                if t_akhir < tutup:
+                    return max(0.0, min(1.0, lewat / min(TF_DETIK[tf], tutup - t_akhir)))
         return max(0.0, lewat / TF_DETIK[tf])
     tgl_bar = datetime.fromtimestamp(t_akhir, timezone.utc).date()
     if bursa == "kripto":

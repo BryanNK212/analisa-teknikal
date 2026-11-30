@@ -268,18 +268,26 @@ def tarik_harga(tickers: list[str], periode: str, offline: bool) -> tuple[dict, 
         try:
             import yfinance as yf
             print(f"  Menarik harga {len(tickers)} ticker dari Yahoo Finance (yfinance)…")
-            df = yf.download(tickers, period=periode, interval="1d", group_by="ticker", auto_adjust=False,
-                             progress=False, threads=True)
-            for tk in tickers:
-                try:
-                    sub = df[tk] if len(tickers) > 1 else df
-                    if hasattr(sub.columns, "levels") and getattr(sub.columns, "nlevels", 1) > 1:
-                        sub = sub.droplevel(0, axis=1)
-                    b = _dari_dataframe(sub)
-                except Exception:  # noqa: BLE001
-                    b = None
-                if b is not None:
-                    data[tk], sumber[tk] = b, "Yahoo (live)"
+            # Kripto diunduh terpisah dari saham: dalam satu unduhan, tanggal disejajarkan antar bursa dan candle kripto
+            # di hari libur bursa AS bisa hilang (27 Nov 2026: candle 26 Nov/Thanksgiving tidak ada).
+            kripto = [x for x in tickers if pasar_dari_ticker(x) == "crypto"]
+            for grup in (kripto, [x for x in tickers if x not in kripto]):
+                if not grup:
+                    continue
+                df = yf.download(grup, period=periode, interval="1d", group_by="ticker", auto_adjust=False,
+                                 progress=False, threads=True)
+                for tk in grup:
+                    try:
+                        sub = df[tk] if len(grup) > 1 else df
+                        if hasattr(sub.columns, "levels") and getattr(sub.columns, "nlevels", 1) > 1:
+                            sub = sub.droplevel(0, axis=1)
+                        b = _dari_dataframe(sub)
+                    except Exception:  # noqa: BLE001
+                        b = None
+                    if b is not None and tk in kripto and len(b["t"]) > 1 and float(np.diff(b["t"][-30:]).max()) > 86400 * 1.5:
+                        b = None  # kripto harian tidak boleh berlubang: ambil ulang satu per satu di bawah
+                    if b is not None:
+                        data[tk], sumber[tk] = b, "Yahoo (live)"
         except ImportError:
             print("  yfinance belum terpasang; memakai jalur cadangan (urllib).", file=sys.stderr)
         except Exception as exc:  # noqa: BLE001
@@ -460,7 +468,8 @@ def teks_aksi(r: dict) -> str:
     fp = lambda x: te.fmt_price(x, mk)  # noqa: E731
     p = r["plan"]
     if p["bias"] == "long":
-        return f"Tren mendukung. Area beli {fp(p['entry_zone'][0])}–{fp(p['entry_zone'][1])}; stop bila close < {fp(p['stop_loss'])}."
+        awal = "Pembalikan awal, tren masih turun." if r.get("lawan_tren") else "Tren mendukung."
+        return f"{awal} Area beli {fp(p['entry_zone'][0])}–{fp(p['entry_zone'][1])}; stop bila close < {fp(p['stop_loss'])}."
     if p["bias"] == "short":
         tg = fp(p["targets"][0]) if p["targets"] else "-"
         return f"Lemah. Jangan tambah dulu; support berikut {tg}; konfirmasi naik bila close > {fp(p['stop_loss'])}."

@@ -712,7 +712,8 @@
     btn.disabled = false;
     daftarPantau = r.pantau || [];
     $("#inpPantau").value = daftarPantau.map(polosPantau).join(", ");
-    const gagal = (r.gagal || []).length ? " " + t("Tidak ditemukan: {daftar}", { daftar: r.gagal.join(", ") }) : "";
+    const gagal = ((r.gagal || []).length ? " " + t("Tidak ditemukan: {daftar}", { daftar: r.gagal.join(", ") }) : "")
+      + ((r.belum_dicek || []).length ? " " + t("Belum bisa dicek, tetap disimpan: {daftar}", { daftar: r.belum_dicek.join(", ") }) : "");
     if (!daftarPantau.length) { info.textContent = t("Daftar pantau kosong.") + gagal; modePorto = "kosong"; portoCache = null; return; }
     modePorto = "pantau";
     info.textContent = t("Tersimpan {n} ticker.", { n: daftarPantau.length }) + gagal;  // kemajuan pindai tampil di sebelah Pindai ulang

@@ -34,7 +34,8 @@ from pathlib import Path, PurePosixPath
 
 sys.dont_write_bytecode = True
 FOLDER = Path(__file__).resolve().parent
-JANGAN = {"pengaturan.json", "cache", "output", "_lama", "backup", "_to_delete", "paket", ".git"}
+# rilis.json tidak pernah ditimpa pembaruan: satu pembaruan tidak boleh mengganti sumber pembaruan berikutnya.
+JANGAN = {"pengaturan.json", "rilis.json", "cache", "output", "_lama", "backup", "_to_delete", "paket", ".git"}
 WAJIB = ("panel.py", "ta_engine.py", "wawasan.py", "teknikal.py", "VERSI.json", "ekstensi/manifest.json")
 LOG = FOLDER / "output" / "perbarui.log"
 

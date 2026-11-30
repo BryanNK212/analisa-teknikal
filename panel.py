@@ -93,7 +93,11 @@ def atur_pantau(daftar: list) -> dict:
     dan disimpan dalam format Yahoo (BBCA.JK, NVDA, BTC-USD), sama dengan yang dibaca pemindai."""
     tk.muat_pengaturan()
     path = FOLDER / "pengaturan.json"
-    hasil, gagal = [], []
+    hasil, gagal, belum = [], [], []
+    try:  # ticker yang sudah tersimpan tidak dibuang bila pengecekannya gagal (internet putus, Yahoo error, mode offline)
+        lama = {str(x).upper() for x in json.loads(path.read_text(encoding="utf-8")).get("tambahan_pantau") or []}
+    except (OSError, ValueError, AttributeError):
+        lama = set()
     for q in [str(x).strip().upper() for x in daftar if str(x).strip()][:60]:
         if not re.fullmatch(r"[A-Z0-9.^=:_/-]{1,24}", q):
             gagal.append(q)
@@ -101,7 +105,13 @@ def atur_pantau(daftar: list) -> dict:
         try:
             mkt, code, _b, _m = tarik(urai_simbol(q, None)[0], "1d")
         except (ValueError, LookupError):
-            gagal.append(q)
+            simpan = next((x for x in (q, q + ".JK", q + "-USD") if x in lama), None)
+            if simpan:
+                belum.append(q)
+                if simpan not in hasil:
+                    hasil.append(simpan)
+            else:
+                gagal.append(q)
             continue
         if mkt == "crypto":
             code = re.sub(r"(USDT|-USD)$", "", code) + "-USD"
@@ -112,7 +122,7 @@ def atur_pantau(daftar: list) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
         data["tambahan_pantau"] = hasil
         tk.tulis_atomik(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-    return {"ok": True, "pantau": hasil, "gagal": gagal}
+    return {"ok": True, "pantau": hasil, "gagal": gagal, "belum_dicek": belum}
 
 
 def pilih_bahasa(diminta: str | None) -> str:
@@ -316,7 +326,7 @@ def _yfinance(code: str, tf: str, err) -> tuple[dict | None, dict]:
             df = df.droplevel(1, axis=1)
         b = tk._dari_dataframe(df)
         if b is not None and tf == "4h":
-            b = te.resample(b, "4h")
+            b = te.resample(b, "4h", te.pasar_4h(code))
         return b, {"provider": "Yahoo (yfinance)", "name": code}
     except Exception:  # noqa: BLE001
         return None, {}

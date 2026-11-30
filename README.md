@@ -60,7 +60,8 @@ Hasil analisa dibagi tiga tab:
 
 **Rencana tindakan.** Satu kalimat sikap, lalu 2–3 langkah *jika … maka …* dengan harga dan jaraknya dari harga sekarang. Contohnya:
 
-- **Tren turun**: baru menyusun rencana beli kalau close di atas **Konfirmasi naik**. Sebelum itu, belum saatnya beli.
+- **Tekanan turun** (skor bearish): baru menyusun rencana beli kalau close di atas **Konfirmasi naik**. Sebelum itu, belum saatnya beli.
+- **Pembalikan awal** (skor sudah bullish tapi tren 50 bar masih turun): rencana beli sudah disusun, tetapi ditulis "Pembalikan awal, tren masih turun" karena risikonya lebih besar daripada saat tren naik.
 - **Tren naik**: harga di **Area beli** → beli bertahap; close di bawah **Stop** → rencana batal; mencapai **Target 1** → area mengamankan sebagian keuntungan.
 - **Arah belum jelas**: tunggu close di atas pemicu naik atau di bawah pemicu turun.
 
@@ -103,7 +104,7 @@ Catatan:
 | −49…−20 | bearish |
 | ≤ −50 | bearish kuat |
 
-- Label "kuat" butuh tren yang kuat (ADX ≥ 25) atau konfirmasi dari momentum/pola.
+- ADX (kekuatan tren) memperbesar atau memperkecil poin tren; label tren "Uptrend kuat"/"Downtrend kuat" butuh ADX ≥ 25.
 - Bila skor bullish tapi tren 50 bar masih turun (atau sebaliknya), labelnya **Bullish awal (tren masih turun)** / **Bearish awal (tren masih naik)** dan skornya dibatasi ±49.
 - **Komposisi skor** menunjukkan kategori mana (tren, momentum, volume, pola, breakout, support/resistance) yang menaikkan atau menekan skor. Jumlah semua baris = skor.
 - **Konfluensi**: skor di timeframe yang lebih tinggi. Skor yang searah lebih bisa dipercaya.
@@ -135,7 +136,7 @@ Bobot tiap pola melihat konteksnya: lokasi (dekat support/resistance atau MA), v
 
 ## Privasi
 
-Program berjalan sepenuhnya di komputermu. Yang diambil dari internet hanya data harga (Yahoo Finance dan Binance) dan pemeriksaan versi baru di repo ini. Tidak perlu login atau akun apa pun, dan tidak ada data yang dikirim ke tempat lain. Ekstensi hanya membaca simbol di situs pada tabel di atas, dan hanya bicara dengan panel lokal (`127.0.0.1`).
+Program berjalan sepenuhnya di komputermu. Yang diambil dari internet hanya data harga (Yahoo Finance dan Binance), daftar saham dari situs IDX untuk Pemindai IHSG (sering ditolak situsnya; ada daftar cadangan), dan pemeriksaan versi baru di repo ini. Tidak perlu login atau akun apa pun, dan tidak ada data yang dikirim ke tempat lain. Ekstensi hanya membaca simbol di situs pada tabel di atas, dan hanya bicara dengan panel lokal (`127.0.0.1`).
 
 ## Pengaturan (`pengaturan.json`)
 
@@ -163,6 +164,7 @@ Dibuat otomatis saat pertama jalan.
 | `wawasan.py` | analisa tertulis, rencana tindakan, kekuatan relatif, riwayat skor |
 | `bahasa.py`, `web/bahasa.js` | versi bahasa Inggris |
 | `teknikal.py` | pemindai daftar pantau |
+| `pemindai.py`, `daftar_ihsg.json` | Pemindai IHSG dan daftar kode sahamnya |
 | `uji_skor.py` | uji keandalan skor pada data lama (manual) |
 | `perbarui.py`, `rilis.json` | pembaruan otomatis dari repo ini |
 | `web/` | tampilan panel |

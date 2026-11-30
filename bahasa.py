@@ -372,7 +372,8 @@ def aksi_en(r: dict) -> str:
     mk = r["market"]
     p = r["plan"]
     if p["bias"] == "long":
-        return f"Trend supportive. Buy zone {fp(p['entry_zone'][0], mk)}–{fp(p['entry_zone'][1], mk)}; stop on a close < {fp(p['stop_loss'], mk)}."
+        awal = "Early reversal, trend still down." if r.get("lawan_tren") else "Trend supportive."
+        return f"{awal} Buy zone {fp(p['entry_zone'][0], mk)}–{fp(p['entry_zone'][1], mk)}; stop on a close < {fp(p['stop_loss'], mk)}."
     if p["bias"] == "short":
         tg = fp(p["targets"][0], mk) if p.get("targets") else "-"
         return f"Weak. Don't add yet; next support {tg}; reversal up on a close > {fp(p['stop_loss'], mk)}."
@@ -642,7 +643,7 @@ def aset_en(a: dict) -> dict:
         p = a["rencana"]
         e["rencana"] = {**p, "note": teks(p.get("note", ""), mk), "bias_id": BIAS.get(p.get("bias_id"), p.get("bias_id"))}
         try:
-            e["aksi"] = aksi_en({"market": mk, "plan": p})
+            e["aksi"] = aksi_en({"market": mk, "plan": p, "lawan_tren": "tren masih turun" in str(a.get("label") or "")})
         except (KeyError, TypeError, IndexError):
             pass
     e["rs"] = rs_en(a.get("rs"))

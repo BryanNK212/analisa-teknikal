@@ -28,7 +28,7 @@ from urllib.parse import quote
 
 import numpy as np
 
-VERSION = "1.4.1"
+VERSION = "1.4.2"
 NAN = float("nan")
 
 # =============================================================================
@@ -194,7 +194,20 @@ def to_bars(rows=None, t=None, o=None, h=None, l=None, c=None, v=None):
 # Geser jam (detik) supaya satu sesi bursa jatuh di satu tanggal saat dibagi per hari/minggu/bulan.
 # 1.4.0: dulu semua pasar memakai WIB (+7 jam), sehingga sesi saham AS (13:30–21:00 UTC) terbelah di 17:00 UTC
 # dan candle harian kripto bergeser 7 jam dari candle harian Binance/TradingView (00:00 UTC).
-GESER_HARI = {"idx": 7 * 3600, "us": -5 * 3600, "crypto": 0, "lain": 0}
+GESER_HARI = {"idx": 7 * 3600, "us": -5 * 3600, "crypto": 0, "lain": 0, "lse": 0}
+PASAR_SESI = ("idx", "us", "lse")  # bursa saham dengan jam sesi: candle 4H mulai dari jam buka
+
+
+def pasar_4h(code):
+    """Pasar untuk resample 4H dari kode Yahoo: .JK -> idx, .L -> lse, saham AS -> us; lainnya (kripto, forex, futures, indeks) None."""
+    code = str(code or "").upper()
+    if code.endswith(".JK"):
+        return "idx"
+    if code.endswith(".L"):
+        return "lse"
+    if re.fullmatch(r"[A-Z][A-Z0-9]{0,5}([.-][A-Z])?", code) and not code.endswith(("USDT", "-USD")):
+        return "us"
+    return None
 
 
 def resample(bars, tf, market=None):
@@ -208,7 +221,16 @@ def resample(bars, tf, market=None):
     elif tf == "1d":
         key = np.floor((t + g) / 86400)
     elif tf == "4h":
-        key = np.floor(t / (4 * 3600))
+        if market in PASAR_SESI:
+            # 1.4.2: saham: candle 4H dihitung dari bar pertama tiap hari bursa (jam buka sesi), seperti TradingView,
+            # bukan dari jam UTC (dulu IDX terpotong 09–11, 11–15, 15–16 WIB).
+            hari = np.floor((t + g) / 86400)
+            awal = {}
+            for x, d in zip(t, hari):
+                awal.setdefault(d, x)
+            key = hari * 10 + np.floor((t - np.array([awal[d] for d in hari])) / (4 * 3600))
+        else:
+            key = np.floor(t / (4 * 3600))
     else:
         raise ValueError(tf)
     out = {k: [] for k in "tohlcv"}
@@ -417,7 +439,7 @@ def fetch_yahoo(code, tf="1d"):
                 raise ValueError("data terlalu sedikit")
             b = to_bars(rows)
             if tf == "4h":
-                b = resample(b, "4h")
+                b = resample(b, "4h", pasar_4h(code))
             m = res.get("meta", {})
             meta = {"provider": "Yahoo Finance", "code": code, "currency": m.get("currency"),
                     "exchange": m.get("fullExchangeName") or m.get("exchangeName"),
@@ -1285,7 +1307,8 @@ def analyze(bars, symbol="", market=None, tf="1d", include_series=False, meta=No
         "atr14": a_last, "atr_pct": a_last / price * 100,
         "stoch_k": _last(k_), "stoch_d": _last(d_), "adx14": _last(ax), "plus_di": _last(pdi), "minus_di": _last(mdi),
         "volume": float(v_asli[-1]), "volume_avg20": _last(vs), "volume_ratio": (float(v[-1] / vs[-1]) if has_vol and _isnum(_last(vs)) and vs[-1] > 0 else None),
-        "high_52w": float(h[-252:].max()), "low_52w": float(l[-252:].min()),
+        # 1.4.2: 52 minggu = bar dalam 365 hari terakhir (dulu 252 bar: kripto hanya ±8 bulan, 1W ±5 tahun)
+        "high_52w": float(h[t >= t[-1] - 365 * 86400].max()), "low_52w": float(l[t >= t[-1] - 365 * 86400].min()),
     }
     bw = (bu - bl) / bm
     if n >= 140 and not np.isnan(bw[-1]):
