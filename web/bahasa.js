@@ -11,7 +11,7 @@
     // ---------- tab Gabungan (teknikal + Analisa Fundamental; Cek aset & Pemindai IHSG tetap murni teknikal) ----------
     "Sangat kuat": "Very strong", "Kuat": "Strong", "Cukup": "Fair", "Buruk": "Poor",
     "Berkualitas & murah": "Quality & cheap", "Berkualitas, harga wajar": "Quality, fair price", "Berkualitas tapi mahal": "Quality but expensive",
-    "Murah tapi lemah": "Cheap but weak", "Fundamental lemah": "Weak fundamentals", "Berkualitas": "Quality",
+    "Murah, di bawah ambang kualitas": "Cheap, below quality bar", "Di bawah ambang kualitas": "Below quality bar", "Berkualitas": "Quality",
     "Murah": "Cheap", "Agak murah": "Somewhat cheap", "Sekitar wajar": "Near fair", "Agak mahal": "Somewhat expensive", "Mahal": "Expensive",
     "Kandidat beli": "Buy candidates", "Pantau": "Watch", "Trading saja": "Trading only", "Lewati dulu": "Skip for now",
     "Tanpa skor beli": "No buy score", "Belum dinilai fundamental": "No fundamental score",

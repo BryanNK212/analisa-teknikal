@@ -852,8 +852,34 @@ def gabungan_data(bahasa: str) -> dict:
     baris.sort(key=lambda r: (GRUP_URUT[r["grup"]], -((r.get("fund") or {}).get("skor") or 0) - (((r.get("tek") or {}).get("skor_beli") or {}).get("skor") or 0)))
     return {"ok": True, "ada": True, "baris": baris, "ambang": ambang_gabungan(), "url_fund": F["url"],
             "fund": {"waktu": F["waktu"], "harga_tanggal": F.get("harga_tanggal"), "harga_waktu": F.get("harga_waktu"), "n": len(F["baris"])},
-            "tek": {"ada": bool(td), "waktu": td.get("waktu"), "tanggal_bursa": td.get("tanggal_bursa"), "lolos": td.get("lolos"), "basi": basi},
+            "tek": {"ada": bool(td), "waktu": td.get("waktu"), "tanggal_bursa": td.get("tanggal_bursa"), "lolos": td.get("lolos"), "basi": basi,
+                    "final": _tanggal_final(td.get("tanggal_bursa"), td.get("waktu"))},
             "status": T.get("status")}
+
+
+FUND_JAM_FINAL = (16, 15)  # Analisa Fundamental baru memakai harga hari itu setelah 16.15 WIB (sebelumnya harga sesi berjalan)
+
+
+def _tanggal_final(tanggal_bursa, waktu) -> str | None:
+    """Tanggal penutupan final yang dipakai Pemindai IHSG, untuk dibandingkan dengan harga_tanggal Analisa Fundamental.
+    Pindai pada/sesudah 16.15 WIB di tanggal_bursa (atau pada hari sesudahnya) = tanggal_bursa sudah final.
+    Pindai siang (bursa masih buka) = candle berjalan, jadi penutupan final terakhir adalah hari bursa sebelumnya
+    (Senin–Jumat; libur bursa tidak dihitung)."""
+    from datetime import date, timedelta, timezone as tz
+    if not tanggal_bursa:
+        return None
+    try:
+        tb = date.fromisoformat(str(tanggal_bursa)[:10])
+        w = datetime.fromisoformat(str(waktu))
+        w = (w if w.tzinfo else w.replace(tzinfo=tz(timedelta(hours=7)))).astimezone(tz(timedelta(hours=7)))
+    except (TypeError, ValueError):
+        return str(tanggal_bursa)[:10]
+    if w.date() > tb or (w.date() == tb and (w.hour, w.minute) >= FUND_JAM_FINAL):
+        return tb.isoformat()
+    d = tb - timedelta(days=1)
+    while d.weekday() >= 5:
+        d -= timedelta(days=1)
+    return d.isoformat()
 
 
 def _hari_bursa_tutup() -> str:

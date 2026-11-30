@@ -1,4 +1,4 @@
-Analisa Teknikal - versi 30-11-2026 12:00 (af5f1933db3d)
+Analisa Teknikal - versi 30-11-2026 13:38 (fdb04c29bc37)
 Program 1.5 | mesin 1.4.3 | ekstensi 1.15
 
 Pembaruan otomatis: setiap kali peluncur dibuka, versi terbaru diambil dari GitHub (lihat rilis.json).

@@ -12,7 +12,7 @@
   // ---------- teks & potongan tampilan fundamental ----------
   // Fundamental = apa yang layak dibeli, skor beli = kapan. Keduanya tidak dirata-rata; 4 kelompok seperti di Analisa Fundamental.
   const F_LABEL = { sangat_kuat: "Sangat kuat", kuat: "Kuat", cukup: "Cukup", lemah: "Lemah", buruk: "Buruk" };
-  const F_KELAS = { baik_murah: "Berkualitas & murah", baik_wajar: "Berkualitas, harga wajar", baik_mahal: "Berkualitas tapi mahal", lemah_murah: "Murah tapi lemah", lemah: "Fundamental lemah", baik_tanpa_harga: "Berkualitas", lemah_tanpa_harga: "Fundamental lemah" };
+  const F_KELAS = { baik_murah: "Berkualitas & murah", baik_wajar: "Berkualitas, harga wajar", baik_mahal: "Berkualitas tapi mahal", lemah_murah: "Murah, di bawah ambang kualitas", lemah: "Di bawah ambang kualitas", baik_tanpa_harga: "Berkualitas", lemah_tanpa_harga: "Di bawah ambang kualitas" };
   const F_VONIS = { murah: "Murah", agak_murah: "Agak murah", wajar: "Sekitar wajar", agak_mahal: "Agak mahal", mahal: "Mahal" };
   const F_GRUP = { kandidat: "Kandidat beli", pantau: "Pantau", trading: "Trading saja", lewati: "Lewati dulu", tanpa_tek: "Tanpa skor beli", tanpa_fund: "Belum dinilai fundamental" };
   const F_GRUP_KET = { kandidat: "fundamental kuat dan teknikal siap", pantau: "fundamental kuat, tunggu momen teknikal", trading: "teknikal bagus tetapi fundamental lemah: hanya untuk jangka pendek", lewati: "fundamental dan teknikal sama-sama belum mendukung", tanpa_tek: "belum ada skor beli teknikal", tanpa_fund: "tidak ada di hasil Analisa Fundamental (tidak lolos saringannya atau belum dipindai)" };
@@ -143,7 +143,7 @@
     el.innerHTML = `<div class="porto-head"><div><h1>${t("Gabungan")}</h1><div class="meta">${meta}</div></div>
         <div class="act"><a class="btn" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
       ${tk.basi ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Hasil Pemindai IHSG belum diperbarui sejak hari bursa terakhir; skor beli bisa sudah berubah. Jalankan Pindai IHSG.")}</p>` : ""}
-      ${fu.harga_tanggal && tk.tanggal_bursa && fu.harga_tanggal < tk.tanggal_bursa ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Harga fundamental masih per {f}, sedangkan Pemindai IHSG per {t}: MoS dan kelompok memakai harga lama. Buka Analisa Fundamental sekali; ia menilai ulang otomatis dengan harga terbaru tanpa internet (±3 detik).", { f: esc(tglIso(fu.harga_tanggal)), t: esc(tglIso(tk.tanggal_bursa)) })}</p>` : ""}
+      ${fu.harga_tanggal && (tk.final || tk.tanggal_bursa) && fu.harga_tanggal < (tk.final || tk.tanggal_bursa) ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Harga fundamental masih per {f}, sedangkan Pemindai IHSG per {t}: MoS dan kelompok memakai harga lama. Buka Analisa Fundamental sekali; ia menilai ulang otomatis dengan harga terbaru tanpa internet (±3 detik).", { f: esc(tglIso(fu.harga_tanggal)), t: esc(tglIso(tk.final || tk.tanggal_bursa)) })}</p>` : ""}
       <div class="filters gab-ambang">
         <span class="muted">${t("Kelompok")}:</span>
         <label>${t("Fundamental ≥")} <input type="number" id="gabFund" min="0" max="100" step="5" value="${num(A.fund_min, 0)}"></label>
