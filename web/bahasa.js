@@ -11,6 +11,11 @@
     // ---------- tab Gabungan (teknikal + Analisa Fundamental; Cek aset & Pemindai IHSG tetap murni teknikal) ----------
     "Sangat kuat": "Very strong", "Kuat": "Strong", "Cukup": "Fair", "Buruk": "Poor",
     "Berkualitas & murah": "Quality & cheap", "Berkualitas, harga wajar": "Quality, fair price", "Berkualitas tapi mahal": "Quality but expensive",
+    "Menyalakan Analisa Fundamental…": "Starting Fundamental Analysis…", "Analisa Fundamental": "Fundamental Analysis",
+    "Analisa Fundamental tidak bisa dinyalakan: {pesan}": "Could not start Fundamental Analysis: {pesan}",
+    "folder Analisa Fundamental dimatikan di pengaturan.json": "the Fundamental Analysis folder is turned off in pengaturan.json",
+    "menyalakan otomatis hanya di Mac; jalankan peluncur Analisa Fundamental sendiri": "automatic start is Mac-only; run the Fundamental Analysis launcher yourself",
+    "{p} tidak ditemukan": "{p} not found", "belum menyala setelah 15 detik, lihat {p}": "still not running after 15 seconds, see {p}",
     "Murah, di bawah ambang kualitas": "Cheap, below quality bar", "Di bawah ambang kualitas": "Below quality bar", "Berkualitas": "Quality",
     "Murah": "Cheap", "Agak murah": "Somewhat cheap", "Sekitar wajar": "Near fair", "Agak mahal": "Somewhat expensive", "Mahal": "Expensive",
     "Kandidat beli": "Buy candidates", "Pantau": "Watch", "Trading saja": "Trading only", "Lewati dulu": "Skip for now",

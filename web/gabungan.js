@@ -33,7 +33,7 @@
   }
   // Kotak di Cek aset (saham IDX). f dari /api/analisa → fundamental.
   function fundKotak(f) {
-    const buka = `<a class="btn small" href="${esc(f.url)}#${encodeURIComponent(f.kode)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a>`;
+    const buka = `<a class="btn small buka-fund" href="${esc(f.url)}#${encodeURIComponent(f.kode)}" data-kode="${esc(f.kode)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a>`;
     if (!f.ada) return `<div class="fund"><div class="beli-kepala"><span>${t("Fundamental")}</span></div><p class="note">${t("Belum dinilai di Analisa Fundamental (tidak lolos saringannya atau belum dipindai).")}</p><div class="fund-aksi">${buka}</div></div>`;
     const P4 = f.pilar || {};
     const pilar = [["valuasi", "Valuasi"], ["kualitas", "Kualitas"], ["kesehatan", "Kesehatan"], ["dividen", "Dividen"]]
@@ -110,7 +110,7 @@
         <div class="fund-aksi"><button type="button" class="btn small" data-chart="${esc(r.kode)}">${icon("chart")}${t("Buka chart di Cek aset")}</button></div></div>`;
     const kanan = r.fund ? `<div class="gab-kol">${fundKotak({ ...r.fund, grup: r.grup })}</div>`
       : `<div class="gab-kol"><h3>${t("Fundamental")}</h3><p class="note">${t(F_GRUP_KET.tanpa_fund)}.</p>
-        <div class="fund-aksi"><a class="btn small" href="${esc(G.cache.url_fund)}#${encodeURIComponent(r.kode)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>`;
+        <div class="fund-aksi"><a class="btn small buka-fund" href="${esc(G.cache.url_fund)}#${encodeURIComponent(r.kode)}" data-kode="${esc(r.kode)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>`;
     return `<div class="gab-dua">${kiri}${kanan}</div><p class="note gab-ket">${esc(t(F_GRUP_KET[r.grup] || ""))}</p>`;
   }
   function gambarTabel() {
@@ -141,7 +141,7 @@
     const meta = [tk.ada ? t("Teknikal: Pemindai IHSG {w} · {n} saham", { w: esc(waktu(tk.waktu)), n: tk.lolos }) : t("Pemindai IHSG belum pernah dijalankan."),
       t("Fundamental: dinilai {w}, harga per {tgl} · {n} emiten", { w: esc(waktu(fu.waktu)), tgl: esc(tglIso(fu.harga_tanggal || fu.waktu)), n: fu.n })].join(" · ");
     el.innerHTML = `<div class="porto-head"><div><h1>${t("Gabungan")}</h1><div class="meta">${meta}</div></div>
-        <div class="act"><a class="btn" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
+        <div class="act"><a class="btn buka-fund" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
       ${tk.basi ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Hasil Pemindai IHSG belum diperbarui sejak hari bursa terakhir; skor beli bisa sudah berubah. Jalankan Pindai IHSG.")}</p>` : ""}
       ${fu.harga_tanggal && (tk.final || tk.tanggal_bursa) && fu.harga_tanggal < (tk.final || tk.tanggal_bursa) ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Harga fundamental masih per {f}, sedangkan Pemindai IHSG per {t}: MoS dan kelompok memakai harga lama. Buka Analisa Fundamental sekali; ia menilai ulang otomatis dengan harga terbaru tanpa internet (±3 detik).", { f: esc(tglIso(fu.harga_tanggal)), t: esc(tglIso(tk.final || tk.tanggal_bursa)) })}</p>` : ""}
       <div class="filters gab-ambang">
@@ -193,6 +193,50 @@
     tb.addEventListener("keydown", (e) => { const tr = e.target.closest("tr.row"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); buka(tr); } });
     gambarTabel();
   }
+  // ---------- tombol "Buka Analisa Fundamental" ----------
+  // Tetap <a href target=_blank> (klik tengah / Cmd-klik / salin tautan jalan seperti biasa). Klik biasa: buka tab kosong
+  // LANGSUNG (supaya tidak diblokir sebagai popup), minta panel ini menyalakan Analisa Fundamental bila belum menyala
+  // (POST /api/buka_fundamental), lalu arahkan tab itu ke halaman emitennya.
+  const PESAN_FUND = {
+    dimatikan: () => t("folder Analisa Fundamental dimatikan di pengaturan.json"),
+    bukan_mac: () => t("menyalakan otomatis hanya di Mac; jalankan peluncur Analisa Fundamental sendiri"),
+    tidak_ada: (r) => t("{p} tidak ditemukan", { p: r.jalur || "" }),
+    lambat: (r) => t("belum menyala setelah 15 detik, lihat {p}", { p: r.jalur || "" }),
+  };
+  async function bukaFund(e) {
+    const a = e.target.closest("a.buka-fund");
+    if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (a.getAttribute("aria-busy") === "true") return;
+    const lama = a.innerHTML, kode = a.dataset.kode || "";
+    const tampilPesan = (teks) => {
+      let p = a.parentElement.querySelector(".buka-fund-pesan");
+      if (!teks) { if (p) p.remove(); return; }
+      if (!p) { p = document.createElement("p"); p.className = "note down buka-fund-pesan"; p.setAttribute("role", "status"); a.after(p); }
+      p.textContent = teks;
+    };
+    const w = window.open("about:blank", "_blank");
+    try { if (w) { w.opener = null; w.document.title = t("Analisa Fundamental"); w.document.body.style.cssText = "background:#111214;color:#9aa0a6;font:15px system-ui,sans-serif;padding:24px"; w.document.body.textContent = t("Menyalakan Analisa Fundamental…"); } } catch { /* tab baru di luar kendali: tidak apa-apa */ }
+    a.setAttribute("aria-busy", "true");
+    tampilPesan("");
+    const jeda = setTimeout(() => { a.textContent = t("Menyalakan Analisa Fundamental…"); }, 300);  // bila panel sudah menyala, jawaban datang seketika: label tidak berkedip
+    let r;
+    try { r = await (await fetch("/api/buka_fundamental", { method: "POST", headers: { "X-Panel": "1" } })).json(); }
+    catch { r = { ok: false, pesan: t("Panel lokal tidak merespons.") }; }
+    clearTimeout(jeda);
+    a.innerHTML = lama;
+    a.removeAttribute("aria-busy");
+    if (r && r.ok) {
+      const url = (r.url || a.href.split("#")[0]) + (kode ? "#" + encodeURIComponent(kode) : "");
+      if (w && !w.closed) w.location.href = url; else window.open(url, "_blank", "noopener");
+      return;
+    }
+    if (w && !w.closed) w.close();
+    const sebab = (r && r.kode && PESAN_FUND[r.kode]) ? PESAN_FUND[r.kode](r) : ((r && r.pesan) || "?");
+    tampilPesan(t("Analisa Fundamental tidak bisa dinyalakan: {pesan}", { pesan: sebab }));
+  }
+
   async function simpanAmbang() {
     const isi = { fund_min: +G.el.querySelector("#gabFund").value, beli_min: +G.el.querySelector("#gabBeli").value };
     try {
@@ -205,5 +249,5 @@
     catch { G.el.innerHTML = `<p class="down">${t("Panel lokal tidak merespons.")}</p>`; if (root.ATCobaLagi) root.ATCobaLagi(); return; }
     render();
   }
-  root.ATGabungan = { tampil(el, onOpen) { G.el = el; G.onOpen = onOpen; if (!G.cache) el.innerHTML = `<div class="state" style="position:static;min-height:300px"><div><div class="spinner" aria-hidden="true"></div></div></div>`; muat(); } };
+  root.ATGabungan = { tampil(el, onOpen) { if (G.el !== el) el.addEventListener("click", bukaFund, true); G.el = el; G.onOpen = onOpen; if (!G.cache) el.innerHTML = `<div class="state" style="position:static;min-height:300px"><div><div class="spinner" aria-hidden="true"></div></div></div>`; muat(); } };
 })(window);

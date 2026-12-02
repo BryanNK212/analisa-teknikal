@@ -702,6 +702,8 @@ body.embed .arti { right: var(--s3); width: calc(100% - 16px); }
 .fund-tanda { margin-top: var(--s2); display: grid; gap: 2px; font-size: var(--fs-sm); }
 .fund-tanda .sig { display: flex; gap: 6px; align-items: flex-start; }
 .fund-aksi { margin-top: var(--s3); }
+.btn.buka-fund[aria-busy="true"] { opacity: .6; cursor: progress; }
+.buka-fund-pesan { margin-top: var(--s2); color: var(--bear); }
 .fund .beli-kepala .pill { margin-left: auto; }
 .pill.g-kandidat, .chip.g-kandidat[aria-pressed="true"] { color: var(--bull-ink); background: var(--bull-bg); }
 .pill.g-pantau { color: var(--text); background: var(--accent-bg); }

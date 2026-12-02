@@ -756,6 +756,57 @@ def _folder_fundamental() -> Path | None:
     return Path(os.path.expanduser(str(s or "~/Analisa Fundamental")))
 
 
+# Tombol "Buka Analisa Fundamental" di tab Gabungan: nyalakan panel fundamental bila belum menyala (mis. setelah Mac
+# di-restart). Peluncurnya mematikan panel lama lalu menyalakan ulang, jadi hanya dipanggil bila /api/status tidak menjawab.
+# Path app selalu dari pengaturan.json (folder_fundamental), tidak pernah dari isi permintaan. Tidak memicu pindai Yahoo:
+# panel fundamental hanya menilai ulang tanpa internet saat dibuka.
+URL_FUND_STATUS = URL_FUND + "api/status"
+BISA_OPEN = sys.platform == "darwin"
+_KUNCI_FUND = threading.Lock()
+
+
+def _jalur_pendek(p: Path) -> str:
+    rumah = os.path.expanduser("~")
+    s = str(p)
+    return "~" + s[len(rumah):] if rumah and s.startswith(rumah + os.sep) else s
+
+
+def _fund_menyala(timeout: float = 1.5) -> bool:
+    import urllib.request
+    try:
+        op = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # tanpa proxy: ini alamat lokal
+        with op.open(URL_FUND_STATUS, timeout=timeout) as r:
+            return bool(json.loads(r.read(200000).decode("utf-8") or "{}").get("ok"))
+    except Exception:  # noqa: BLE001 — mati, menolak, atau jawaban bukan JSON = belum menyala
+        return False
+
+
+def buka_fundamental(batas_detik: float = 15.0) -> dict:
+    with _KUNCI_FUND:  # dua klik beruntun tidak boleh memanggil peluncur dua kali (peluncur mematikan panel yang baru menyala)
+        if _fund_menyala():
+            return {"ok": True, "url": URL_FUND}
+        folder = _folder_fundamental()
+        if folder is None:
+            return {"ok": False, "kode": "dimatikan", "pesan": "folder_fundamental dimatikan di pengaturan.json"}
+        app = folder / "Analisa Fundamental.app"
+        if not BISA_OPEN:
+            return {"ok": False, "kode": "bukan_mac", "pesan": "menyalakan otomatis hanya di Mac; jalankan peluncur Analisa Fundamental sendiri"}
+        if not app.is_dir():
+            return {"ok": False, "kode": "tidak_ada", "jalur": _jalur_pendek(app), "pesan": f"{_jalur_pendek(app)} tidak ditemukan"}
+        try:
+            subprocess.Popen(["open", str(app), "--args", "--tanpa-browser"],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as exc:
+            return {"ok": False, "kode": "gagal", "pesan": str(exc)}
+        akhir = time.monotonic() + batas_detik
+        while time.monotonic() < akhir:
+            time.sleep(0.5)
+            if _fund_menyala(1.0):
+                return {"ok": True, "url": URL_FUND, "dinyalakan": True}
+        log = _jalur_pendek(folder / "output" / "panel.log")
+        return {"ok": False, "kode": "lambat", "jalur": log, "pesan": f"Analisa Fundamental belum menyala, lihat {log}"}
+
+
 def baca_fundamental() -> dict:
     folder = _folder_fundamental()
     if folder is None:
@@ -1099,6 +1150,8 @@ class Penangan(BaseHTTPRequestHandler):
                 return self._json({"ok": True, "ambang": atur_ambang(isi if isinstance(isi, dict) else {})})
             except (ValueError, json.JSONDecodeError) as exc:
                 return self._json({"ok": False, "pesan": str(exc)}, 400)
+        if u.path == "/api/buka_fundamental":
+            return self._json(buka_fundamental())
         if u.path == "/api/ihsg/pindai":
             mulai = mulai_ihsg()
             time.sleep(0.05)
