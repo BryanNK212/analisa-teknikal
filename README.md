@@ -62,7 +62,7 @@ Hasil analisa dibagi tiga tab:
 
 - **Tekanan turun** (skor bearish): baru menyusun rencana beli kalau close di atas **Konfirmasi naik**. Sebelum itu, belum saatnya beli.
 - **Pembalikan awal** (skor sudah bullish tapi tren 50 bar masih turun): rencana beli sudah disusun, tetapi ditulis "Pembalikan awal, tren masih turun" karena risikonya lebih besar daripada saat tren naik.
-- **Tren naik**: **Area beli** = dari support/EMA21 terdekat sampai 1 ATR di atasnya. Harga di area itu → beli bertahap; harga di atasnya → tunggu koreksi; close di bawah **Stop** → rencana batal; mencapai **Target 1** → area mengamankan sebagian keuntungan.
+- **Tren naik**: **Area beli** = dari support/EMA21 terdekat sampai 1 ATR di atasnya (paling tinggi 0,5 ATR di bawah Target 1). Harga di area itu → beli bertahap; harga di atasnya → tunggu koreksi; close di bawah **Stop** → rencana batal; mencapai **Target 1** → area mengamankan sebagian keuntungan.
 - **Arah belum jelas**: tunggu close di atas pemicu naik atau di bawah pemicu turun.
 
 **Stop** dan **Konfirmasi naik** dihitung dari harga *close* (penutupan candle), bukan harga sesaat.

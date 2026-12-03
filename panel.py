@@ -794,7 +794,9 @@ def buka_fundamental(batas_detik: float = 15.0) -> dict:
         if not app.is_dir():
             return {"ok": False, "kode": "tidak_ada", "jalur": _jalur_pendek(app), "pesan": f"{_jalur_pendek(app)} tidak ditemukan"}
         try:
-            subprocess.Popen(["open", str(app), "--args", "--tanpa-browser"],
+            # -n: selalu instance baru, supaya --tanpa-browser tetap diteruskan walau peluncur sebelumnya masih hidup
+            # (mis. masih menampilkan dialog galat); tanpa -n macOS hanya mengaktifkan instance lama (audit 3 Des).
+            subprocess.Popen(["open", "-n", str(app), "--args", "--tanpa-browser"],
                              stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         except OSError as exc:
             return {"ok": False, "kode": "gagal", "pesan": str(exc)}

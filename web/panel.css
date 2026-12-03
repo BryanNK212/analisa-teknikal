@@ -298,7 +298,8 @@ select.field:hover { border-color: #46464e; }
 .porto-head { display: flex; align-items: flex-end; gap: var(--s6); flex-wrap: wrap; margin-bottom: var(--s5); }
 .porto-head h1 { font-size: 22px; letter-spacing: -.02em; }
 .porto-head .meta { color: var(--text-2); font-size: var(--fs-md); margin-top: var(--s2); }
-.porto-head .act { margin-left: auto; display: flex; gap: var(--s3); align-items: center; font-size: var(--fs-md); }
+.porto-head .act { margin-left: auto; display: flex; gap: var(--s3); align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: var(--fs-md); }
+.porto-head .act .buka-fund-pesan { flex-basis: 100%; margin: 0; text-align: right; }
 .summary { display: grid; grid-template-columns: auto auto 1fr; gap: var(--s7); align-items: center; padding: var(--s5) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: var(--s6); }
 .summary .big { font: 500 32px/1 var(--mono); letter-spacing: -.03em; font-variant-ligatures: none; }
 .summary .cap { color: var(--text-2); font-size: var(--fs-sm); margin-top: 6px; }

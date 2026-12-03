@@ -550,7 +550,9 @@ def rencana_aksi(r: dict, dekat: dict | None = None, pos: dict | None = None, T:
         return {}
 
     # level keputusan terdekat (untuk blok "Hari ini" dan kalimat pantau)
-    calon = [x for x in langkah if x["harga"] is not None]
+    # Saat menunggu koreksi, level keputusan sebelum masuk adalah area beli, bukan target 1 (rencana diukur dari area
+    # beli, jadi target 1 bisa berada di bawah harga sekarang; audit 3 Des, IDEA: kalimat pantau sempat terbalik).
+    calon = [x for x in langkah if x["harga"] is not None and not (sikap == "tunggu_koreksi" and x["kode"] == "l_t1")]
     pantau = None
     if calon:
         x = min(calon, key=lambda x: abs(x["harga"] - harga))

@@ -28,7 +28,7 @@ from urllib.parse import quote
 
 import numpy as np
 
-VERSION = "1.4.3"
+VERSION = "1.4.4"
 NAN = float("nan")
 
 # =============================================================================
@@ -1583,6 +1583,10 @@ def trade_plan(price, a, score, sup, res, pats, market, rsi_v=None, ema21_v=None
             x = rp(ref + risk * mult)
             if x not in tg and x > ref:
                 tg = sorted(tg + [x])
+        if di_area and tg and tg[0] - 0.5 * a < entry_hi:
+            # 1.4.4 (audit 3 Des, DOOH/DKFT): area beli tidak boleh menembus target 1 (resistance terdekat). Batas atasnya
+            # dijepit 0,5 ATR di bawah target 1, tetapi tidak di bawah harga sekarang (status "di area beli" tidak berubah).
+            entry_hi = max(price, tg[0] - 0.5 * a)
         if not di_area:
             jarak = f"{(price - entry_hi) / a:.1f}".replace(".", ",")
             note = (f"Harga {jarak} ATR di atas area beli — jangan kejar harga. Tunggu koreksi ke area beli "
