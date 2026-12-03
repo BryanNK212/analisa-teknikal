@@ -201,13 +201,13 @@
   const NAMA_KOMP = { tren: "Tren 1D+1W", lokasi: "Lokasi harga", rr: "Imbal hasil vs risiko", rs: "vs pasar", konfirmasi: "Momentum & volume" };
   function beliBadge(sb) {
     if (!sb || sb.skor == null) return `<span class="faint">—</span>`;
-    return `<span class="beli-b ${kelasBeli(sb.skor)}" title="${esc(t("Skor beli {x}/100 · {label}", { x: sb.skor, label: sb.label }) + (sb.batas ? " · " + alasanBatas(sb.batas) : ""))}">${sb.skor}</span>`;
+    return `<span class="beli-b ${kelasBeli(sb.skor)}" title="${esc(t("Skor beli {x}/100 · {label}", { x: sb.skor, label: sb.label }) + (sb.batas ? " · " + alasanBatas(sb.batas) : ""))}">${esc(sb.skor)}</span>`;
   }
   function beliHtml(sb) {
     if (!sb || sb.skor == null) return "";
     const maks = sb.maks || {};
     const komp = Object.entries(sb.komponen || {}).map(([k, v]) => `<li><span>${esc(t(NAMA_KOMP[k] || k))}</span><span class="kbar" aria-hidden="true"><span class="pos" style="width:${(maks[k] ? (v / maks[k]) * 100 : 0).toFixed(0)}%"></span></span><span class="v num">${num(v, 0)}/${maks[k] || "?"}</span></li>`).join("");
-    return `<div class="beli"><div class="beli-kepala"><span>${t("Skor beli")}</span><span class="beli-angka ${kelasBeli(sb.skor)}">${sb.skor}<span class="faint">/100</span></span><span class="${kelasBeli(sb.skor)}">${esc(sb.label)}</span></div>
+    return `<div class="beli"><div class="beli-kepala"><span>${t("Skor beli")}</span><span class="beli-angka ${kelasBeli(sb.skor)}">${esc(sb.skor)}<span class="faint">/100</span></span><span class="${kelasBeli(sb.skor)}">${esc(sb.label)}</span></div>
       <div class="beli-meter" role="img" aria-label="${esc(t("Skor beli {x}/100 · {label}", { x: sb.skor, label: sb.label }))}"><span class="${kelasBeli(sb.skor)}" style="width:${Math.max(2, Math.min(100, sb.skor))}%"></span></div>
       ${sb.batas ? `<p class="note">${esc(alasanBatas(sb.batas))}</p>` : sb.dibatasi ? `<p class="note">${t("Dibatasi 59 (Pantau) karena tren 1D+1W rata-rata masih turun.")}</p>` : ""}
       <details class="beli-rinci"><summary>${t("Rincian")}</summary><ul>${komp}</ul>

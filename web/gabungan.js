@@ -25,7 +25,7 @@
     if (!f) return `<span class="faint" title="${esc(t(F_GRUP_KET.tanpa_fund))}">—</span>`;
     const judul = [t("Fundamental {x}/100 · {label}", { x: f.skor, label: fTeks(F_LABEL, f.label) }), fTeks(F_KELAS, f.kelas),
       f.mos != null ? t("MoS {x} ({v})", { x: mosTxt(f.mos), v: fTeks(F_VONIS, f.vonis) }) : "", ...(f.merah || [])].filter(Boolean).join(" · ");
-    return `<span class="beli-b ${kelasFund(f.skor)}" title="${esc(judul)}">${f.skor}</span>${f.merah && f.merah.length ? " " + sevIcon("merah") : ""}`
+    return `<span class="beli-b ${kelasFund(f.skor)}" title="${esc(judul)}">${esc(f.skor)}</span>${f.merah && f.merah.length ? " " + sevIcon("merah") : ""}`
       + (f.mos != null ? `<span class="delta faint" title="${esc(t("Margin of safety terhadap harga wajar (Analisa Fundamental)"))}">MoS ${mosTxt(f.mos)}</span>` : "");
   }
   function fundGrup(g) {
@@ -37,17 +37,17 @@
     if (!f.ada) return `<div class="fund"><div class="beli-kepala"><span>${t("Fundamental")}</span></div><p class="note">${t("Belum dinilai di Analisa Fundamental (tidak lolos saringannya atau belum dipindai).")}</p><div class="fund-aksi">${buka}</div></div>`;
     const P4 = f.pilar || {};
     const pilar = [["valuasi", "Valuasi"], ["kualitas", "Kualitas"], ["kesehatan", "Kesehatan"], ["dividen", "Dividen"]]
-      .map(([k, n]) => `<span>${t(n)} <b class="${P4[k] == null ? "faint" : kelasFund(P4[k])}">${P4[k] == null ? "—" : P4[k]}</b></span>`).join("");
+      .map(([k, n]) => `<span>${t(n)} <b class="${P4[k] == null ? "faint" : kelasFund(P4[k])}">${P4[k] == null ? "—" : esc(P4[k])}</b></span>`).join("");
     const tanda = (f.tanda || []).map((x) => `<div class="sig">${sevIcon(x.level)}<span class="t">${esc(x.teks)}</span></div>`).join("");
     const harga = f.wajar != null ? ` · ${t("harga wajar")} <b>${esc(fp(f.wajar, "idx"))}</b> · MoS <b class="${kelasMos(f.mos)}">${mosTxt(f.mos)}</b> (${esc(fTeks(F_VONIS, f.vonis))})` : "";
-    const lalu = f.skor_lalu != null && f.skor_lalu !== f.skor ? ` <span class="faint" title="${esc(t("Skor di pindai fundamental hari sebelumnya"))}">(${f.skor > f.skor_lalu ? "▲" : "▼"} ${t("dari")} ${f.skor_lalu})</span>` : "";
+    const lalu = f.skor_lalu != null && f.skor_lalu !== f.skor ? ` <span class="faint" title="${esc(t("Skor di pindai fundamental hari sebelumnya"))}">(${f.skor > f.skor_lalu ? "▲" : "▼"} ${t("dari")} ${esc(f.skor_lalu)})</span>` : "";
     return `<div class="fund">
-      <div class="beli-kepala"><span>${t("Fundamental")}</span><span class="beli-angka ${kelasFund(f.skor)}">${f.skor}<span class="faint">/100</span></span><span class="${kelasFund(f.skor)}">${esc(fTeks(F_LABEL, f.label))}</span>${lalu}${fundGrup(f.grup)}</div>
+      <div class="beli-kepala"><span>${t("Fundamental")}</span><span class="beli-angka ${kelasFund(f.skor)}">${esc(f.skor)}<span class="faint">/100</span></span><span class="${kelasFund(f.skor)}">${esc(fTeks(F_LABEL, f.label))}</span>${lalu}${fundGrup(f.grup)}</div>
       <div class="beli-meter" aria-hidden="true"><span class="${kelasFund(f.skor)}" style="width:${Math.max(2, Math.min(100, f.skor))}%"></span></div>
       <div class="fund-baris">${esc(fTeks(F_KELAS, f.kelas))}${harga}</div>
       <div class="fund-pilar">${pilar}</div>
       ${tanda ? `<div class="fund-tanda">${tanda}</div>` : ""}
-      <p class="note">${t("Laporan s.d. {lap} · harga {h} per {tgl} · dinilai {w}.", { lap: tglIso(f.tanggal_laporan), h: f.harga != null ? fp(f.harga, "idx") : "—", tgl: tglIso(f.harga_tanggal || f.waktu), w: esc(waktu(f.waktu)) })}
+      <p class="note">${t("Laporan s.d. {lap} · harga {h} per {tgl} · dinilai {w}.", { lap: esc(tglIso(f.tanggal_laporan)), h: f.harga != null ? fp(f.harga, "idx") : "—", tgl: esc(tglIso(f.harga_tanggal || f.waktu)), w: esc(waktu(f.waktu)) })}
         ${t("Kelompok: fundamental ≥ {f} dan skor beli ≥ {b}.", { f: num(f.fund_min, 0), b: num(f.beli_min, 0) })}</p>
       <div class="fund-aksi">${buka}</div></div>`;
   }
@@ -138,8 +138,8 @@
     d.baris.forEach((r) => n[r.grup]++);
     const sektor = [...new Set(d.baris.map((r) => r.sektor).filter(Boolean))].sort((a, b) => sektorNm(a).localeCompare(sektorNm(b)));
     const tk = d.tek || {}, fu = d.fund || {};
-    const meta = [tk.ada ? t("Teknikal: Pemindai IHSG {w} · {n} saham", { w: esc(waktu(tk.waktu)), n: tk.lolos }) : t("Pemindai IHSG belum pernah dijalankan."),
-      t("Fundamental: dinilai {w}, harga per {tgl} · {n} emiten", { w: esc(waktu(fu.waktu)), tgl: esc(tglIso(fu.harga_tanggal || fu.waktu)), n: fu.n })].join(" · ");
+    const meta = [tk.ada ? t("Teknikal: Pemindai IHSG {w} · {n} saham", { w: esc(waktu(tk.waktu)), n: esc(tk.lolos) }) : t("Pemindai IHSG belum pernah dijalankan."),
+      t("Fundamental: dinilai {w}, harga per {tgl} · {n} emiten", { w: esc(waktu(fu.waktu)), tgl: esc(tglIso(fu.harga_tanggal || fu.waktu)), n: esc(fu.n) })].join(" · ");
     el.innerHTML = `<div class="porto-head"><div><h1>${t("Gabungan")}</h1><div class="meta">${meta}</div></div>
         <div class="act"><a class="btn buka-fund" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
       ${tk.basi ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Hasil Pemindai IHSG belum diperbarui sejak hari bursa terakhir; skor beli bisa sudah berubah. Jalankan Pindai IHSG.")}</p>` : ""}

@@ -809,6 +809,14 @@ def buka_fundamental(batas_detik: float = 15.0) -> dict:
         return {"ok": False, "kode": "lambat", "jalur": log, "pesan": f"Analisa Fundamental belum menyala, lihat {log}"}
 
 
+def _angka(x):
+    """Angka biasa (int/float terhingga) atau None. Isi fundamental.json/ihsg.json yang bukan angka tidak diteruskan
+    ke tampilan, supaya berkas yang rusak atau diubah tidak bisa menyisipkan HTML lewat kolom angka."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    return x if math.isfinite(x) else None
+
+
 def baca_fundamental() -> dict:
     folder = _folder_fundamental()
     if folder is None:
@@ -826,7 +834,7 @@ def baca_fundamental() -> dict:
         baris = {}
         for b in d["baris"]:
             k = str(b.get("kode") or "").upper().replace(".JK", "")
-            if not k or b.get("skor") is None:
+            if not k or _angka(b.get("skor")) is None:
                 continue
             teks = b.get("tanda_teks") if isinstance(b.get("tanda_teks"), dict) else {}
             tid, ten = teks.get("id") or [], teks.get("en") or []
@@ -837,6 +845,10 @@ def baca_fundamental() -> dict:
                                   "en": ten[i] if i < len(ten) else (tid[i] if i < len(tid) else tn.get("kode"))})
             baris[k] = {x: b.get(x) for x in ("skor", "label", "kelas", "pilar", "wajar", "mos", "vonis", "harga",
                                               "cakupan", "tanggal_laporan", "skor_lalu", "nama", "sektor")}
+            for x in ("skor", "skor_lalu", "mos", "wajar", "harga", "cakupan"):
+                baris[k][x] = _angka(baris[k][x])
+            pil = baris[k]["pilar"]
+            baris[k]["pilar"] = {str(kk): _angka(v) for kk, v in pil.items()} if isinstance(pil, dict) else {}
             baris[k]["tanda"] = tanda
         data = {"ada": bool(baris), "waktu": d.get("waktu"), "harga_tanggal": d.get("harga_tanggal"),
                 "harga_waktu": d.get("harga_waktu"), "url": URL_FUND, "baris": baris}
@@ -886,6 +898,8 @@ def gabungan_data(bahasa: str) -> dict:
     for kode in sorted(set(F["baris"]) | set(tek)):
         a, b = tek.get(kode), F["baris"].get(kode)
         sb = (a or {}).get("skor_beli") if isinstance((a or {}).get("skor_beli"), dict) else None
+        if sb:
+            sb = {**sb, "skor": _angka(sb.get("skor"))}
         r = {"kode": kode, "nama": (b or {}).get("nama"), "sektor": (b or {}).get("sektor")}
         if a:
             fl = [f for f in a.get("bendera") or [] if f.get("level") != "info"]
@@ -905,7 +919,7 @@ def gabungan_data(bahasa: str) -> dict:
     baris.sort(key=lambda r: (GRUP_URUT[r["grup"]], -((r.get("fund") or {}).get("skor") or 0) - (((r.get("tek") or {}).get("skor_beli") or {}).get("skor") or 0)))
     return {"ok": True, "ada": True, "baris": baris, "ambang": ambang_gabungan(), "url_fund": F["url"],
             "fund": {"waktu": F["waktu"], "harga_tanggal": F.get("harga_tanggal"), "harga_waktu": F.get("harga_waktu"), "n": len(F["baris"])},
-            "tek": {"ada": bool(td), "waktu": td.get("waktu"), "tanggal_bursa": td.get("tanggal_bursa"), "lolos": td.get("lolos"), "basi": basi,
+            "tek": {"ada": bool(td), "waktu": td.get("waktu"), "tanggal_bursa": td.get("tanggal_bursa"), "lolos": _angka(td.get("lolos")), "basi": basi,
                     "final": _tanggal_final(td.get("tanggal_bursa"), td.get("waktu"))},
             "status": T.get("status")}
 
