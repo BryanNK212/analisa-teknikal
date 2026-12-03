@@ -572,6 +572,7 @@ def buat_html(dump: dict, bahasa: str = "id") -> str:
     return f"""<!DOCTYPE html>
 <html lang="{bahasa}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{judul}</title>
+<link rel="icon" href="../web/ikon.svg">
 <style>{css}
 body {{ overflow-y: auto; }}</style></head>
 <body>{_sprite_ikon(web)}<p class="lapbahasa"><a href="{lain[0]}">{lain[1]}</a></p><main class="porto" id="porto"></main>

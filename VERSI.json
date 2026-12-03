@@ -1,10 +1,10 @@
 {
-  "id": "18bb78db5622",
-  "tanggal": "03-12-2026 15:08",
+  "id": "af4ed6a5c2c4",
+  "tanggal": "03-12-2026 15:48",
   "program": "1.5",
   "mesin": "1.4.4",
-  "ekstensi": "1.15",
-  "ekstensi_sidik": "d2732214fcb6",
+  "ekstensi": "1.16",
+  "ekstensi_sidik": "ea2f69bb07a1",
   "berkas": [
     ".gitattributes",
     "Analisa Teknikal (Windows).bat",
