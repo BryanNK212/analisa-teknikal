@@ -711,7 +711,7 @@ def main(argv=None, kabar=None) -> int:
     semua = hasil + hasil_pantau
     ringkas = {
         "waktu": sekarang.strftime("%d %b %Y %H:%M WIB"), "jumlah": len(hasil), "kurs": kurs,
-        "sumber_posisi": sumber_posisi, "total_nilai": total, "skor_tertimbang": skor_tt, "gagal": gagal,
+        "sumber_posisi": sumber_posisi, "skor_tertimbang": skor_tt, "gagal": gagal,
         "jumlah_cache": sum(1 for a in semua if not a["sumber"].startswith("Yahoo")),
         "tanggal_dasar": tgl_dasar,
         "tanda_baru": sum(1 for a in hasil if penting_baru(a)),
@@ -722,8 +722,12 @@ def main(argv=None, kabar=None) -> int:
         "ada_rs": sum(1 for a in hasil if (a.get("rs") or {}).get("rs20") is not None),
     }
 
+    # Jumlah lembar, modal, dan nilai rupiah hanya dipakai di memori (bobot, skor tertimbang); tidak ditulis ke
+    # teknikal.json, arsip, maupun laporan statis, dan tidak dikirim ke browser (sama dengan Analisa Fundamental, 7 Des 2026).
+    RAHASIA = ("analisa", "lembar", "modal_idr", "nilai_idr")
+
     def ringkas_aset(a):
-        x = {k: v for k, v in a.items() if k != "analisa"}
+        x = {k: v for k, v in a.items() if k not in RAHASIA}
         r = a["analisa"]
         x["pola"] = [{"nama": p["name_id"], "status": p["status"], "bias": p["bias"], "target": p.get("target"), "target_hit": bool(p.get("target_hit"))} for p in r["chart_patterns"]]
         x["candle"] = [c["name_id"] for c in r["candles_recent"]]

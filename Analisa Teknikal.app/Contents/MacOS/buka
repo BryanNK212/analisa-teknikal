@@ -47,6 +47,8 @@ mkdir -p "$FOLDER/output"
 [ -f "$FOLDER/perbarui.py" ] && "$PY" "$FOLDER/perbarui.py" >> "$FOLDER/output/perbarui.log" 2>&1
 
 cd "$FOLDER"
+# Log sesi sebelumnya disimpan satu generasi (panel.log.lama), supaya galat yang membuat panel mati tidak langsung hilang.
+[ -s "$FOLDER/output/panel.log" ] && mv -f "$FOLDER/output/panel.log" "$FOLDER/output/panel.log.lama"
 # -u: keluaran panel langsung tertulis ke panel.log (tanpa -u, pesan galat bisa hilang di penyangga).
 nohup "$PY" -u panel.py --port $PORT --no-browser > "$FOLDER/output/panel.log" 2>&1 &
 PANEL=$!

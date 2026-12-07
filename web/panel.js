@@ -87,8 +87,13 @@
     if (state.q) analisa({ push: true });
   }));
   $("#pasar").addEventListener("change", (e) => { state.pasar = e.target.value; });
-  function cari(q, { pasar } = {}) {
+  // riwayat: false = tidak masuk daftar "Terakhir" (dipakai saat membuka saham dari tab Portofolio; daftar itu juga
+  // tampil di panel samping ekstensi, jadi kode saham yang dipegang tidak boleh tersimpan di sana). Kode itu diingat
+  // di memori saja selama halaman terbuka, supaya juga tidak tercatat saat dibuka lagi lewat Kembali atau ganti timeframe.
+  const dariPorto = new Set();
+  function cari(q, { pasar, riwayat = true } = {}) {
     if (!q) return;
+    if (!riwayat) dariPorto.add(String(q).toUpperCase());
     if (EMBED) $("#ikuti").checked = false;
     if (pasar) { state.pasar = pasar; $("#pasar").value = ["idx", "us", "crypto"].includes(pasar) ? pasar : "auto"; }
     if (state.view !== "cek") tampil("cek", { riwayat: null });
@@ -115,6 +120,9 @@
     cari(b.dataset.q, { pasar: b.dataset.pasar });
   });
 
+  // Sekali saja (7 Des 2026): daftar "Terakhir" lama bisa berisi kode yang dibuka dari tab Portofolio sebelum perbaikan
+  // di atas, dan daftar itu juga tampil di panel samping ekstensi. Dikosongkan satu kali.
+  if (!simpan.get("at.recentBersih")) { simpan.set("at.recent", "[]"); simpan.set("at.recentBersih", "1"); }
   function recent(q) {
     let r = []; try { r = JSON.parse(simpan.get("at.recent") || "[]"); } catch {}
     if (q) { r = [q, ...r.filter((x) => x !== q)].slice(0, 6); simpan.set("at.recent", JSON.stringify(r)); }
@@ -159,7 +167,8 @@
       ingatan.delete(kunci); ingatan.set(kunci, { d, t: Date.now() });
       if (ingatan.size > 12) ingatan.delete(ingatan.keys().next().value);
       render(d);
-      recent(d.q.toUpperCase());
+      const kodeQ = String(d.q).toUpperCase();
+      if (dariPorto.has(kodeQ) || dariPorto.has(String(state.q || "").toUpperCase())) recent(); else recent(kodeQ);
       setStatus(d.sumber === "cache" ? "warn" : "live", `${d.sumber === "cache" ? "Cache" : "Live"} · ${d.waktu_tarik}`);
       umumkan(`${d.hasil.symbol} ${labelTf(d.tf)}: ${t("skor")} ${skorTxt(d.hasil.score)}, ${d.hasil.label_id}.`);
       if (d.tf_catatan) toast(t("Timeframe {catatan}.", { catatan: d.tf_catatan }));
@@ -734,7 +743,7 @@
         el.innerHTML = editorPantauHtml() + `<div id="portoIsi"></div>`;
         if (info) $("#pantauInfo").textContent = info;
         const isi = $("#portoIsi");
-        if (d.ada && modePorto === "pantau") window.AT.renderPortofolio(isi, d.data, { mode: "panel", onOpen: (ticker) => { setTf("1d"); cari(ticker); } });
+        if (d.ada && modePorto === "pantau") window.AT.renderPortofolio(isi, d.data, { mode: "panel", onOpen: (ticker) => { setTf("1d"); cari(ticker, { riwayat: false }); } });
         else isi.innerHTML = `<div class="porto-head"><div><h1>${t("Daftar pantau")}</h1><div class="meta">${t("Belum ada ticker yang dipantau.")}</div></div><div class="act"><span class="muted" id="pindaiInfo" role="status"></span></div></div>
           <p class="muted">${t("Tulis ticker di atas lalu klik Simpan & pindai. Hasilnya tampil di sini: skor, sinyal, support/resistance, dan rencana tindakan tiap ticker. Daftar ini hanya untuk analisa; tidak ada data portofolio yang dibaca.")}</p>`;
         $("#btnSimpanPantau").addEventListener("click", simpanPantau);
@@ -743,7 +752,7 @@
         el.innerHTML = `<div class="porto-head"><div><h1>${t("Portofolio")}</h1><div class="meta">${t("Belum pernah dipindai.")}</div></div><div class="act"><span class="muted" id="pindaiInfo" role="status"></span><button type="button" class="btn primary" id="btnPindai">${icon("refresh")}${t("Pindai portofolio")}</button></div></div>
           <p class="muted">${t("Pemindaian menarik harga live semua posisi di folder portofolio (baca-saja) lalu menganalisa satu per satu, sekitar satu menit.")}</p>`;
       } else {
-        window.AT.renderPortofolio(el, d.data, { mode: "panel", onOpen: (ticker) => { setTf("1d"); cari(ticker); } });
+        window.AT.renderPortofolio(el, d.data, { mode: "panel", onOpen: (ticker) => { setTf("1d"); cari(ticker, { riwayat: false }); } });
       }
       el.dataset.loaded = "1";
       const btn = el.querySelector("#btnPindai");

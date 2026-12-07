@@ -252,9 +252,10 @@
     let sortKey = lalu.sortKey || "perhatian", sortDir = lalu.sortDir || -1;
     const ingat = () => { el._atState = { filter, sortKey, sortDir }; };
 
-    const total = (pantauSaja ? aset.length : aset.reduce((s, a) => s + (a.nilai_idr || 0), 0)) || 1;
+    // Portofolio: hanya bobot (% nilai), tanpa jumlah lembar atau rupiah (data itu tidak dikirim ke browser).
+    const total = (pantauSaja ? aset.length : aset.reduce((s, a) => s + (a.bobot || 0), 0)) || 1;
     const k = { up: 0, flat: 0, down: 0 }, n = { up: 0, flat: 0, down: 0 };
-    aset.forEach((a) => { k[cls(a.skor)] += pantauSaja ? 1 : a.nilai_idr || 0; n[cls(a.skor)] += 1; });
+    aset.forEach((a) => { k[cls(a.skor)] += pantauSaja ? 1 : a.bobot || 0; n[cls(a.skor)] += 1; });
     const perlu = aset.filter(pentingBaru);
     const nBaru = R.tanda_baru ?? perlu.length;
     const dasar = R.tanggal_dasar ? ` ${t("dibanding")} ${esc(tglPendek(R.tanggal_dasar))}` : "";
@@ -275,8 +276,7 @@
       </div>
       <div class="summary">
         ${pantauSaja ? `<div><div class="big ${cls(rataSkor)}">${skorTxt(rataSkor)}</div><div class="cap">${t("skor rata-rata")}</div></div>
-        <div><div class="big">${aset.length}</div><div class="cap">${t("ticker dipantau")}</div></div>` : `<div><div class="big ${cls(tt)}">${skorTxt(tt)}</div><div class="cap">${t("skor rata-rata, ditimbang nilai")}</div></div>
-        <div><div class="big">${rp(R.total_nilai)}</div><div class="cap">${esc(t("nilai saham, ETF & kripto"))}</div></div>`}
+        <div><div class="big">${aset.length}</div><div class="cap">${t("ticker dipantau")}</div></div>` : `<div><div class="big ${cls(tt)}">${skorTxt(tt)}</div><div class="cap">${t("skor rata-rata, ditimbang nilai")}</div></div>`}
         <div class="dist">
           <div class="barline" role="img" aria-label="${t("Sebaran")}: ${esc(distLabel)}">${["up", "flat", "down"].filter((c) => k[c] > 0).map((c) => `<span style="width:${(k[c] / total * 100).toFixed(2)}%;background:${warna[c]}"></span>`).join("")}</div>
           <div class="lg">${["up", "flat", "down"].map((c) => `<span><i class="sw" style="background:${warna[c]}"></i><b>${n[c]}</b>${nama[c]} · ${pct(k[c] / total * 100, false)} ${satuan}</span>`).join("")}<span>${icon("alert", "down sm")}<b>${nBaru}</b>${t("aset dengan tanda baru")}${dasar}</span></div>
@@ -305,7 +305,7 @@
       </dl></details>
       ${ujiSkorHtml(data.uji_skor, data.mesin)}
       ${pantauSaja ? "" : `<h2>${t("Skor per sektor")} <span class="muted">${t("ditimbang nilai posisi")}</span></h2>
-      <div class="tblwrap"><table class="tbl" id="tblSektor"><thead><tr><th><span>${t("Sektor")}</span></th><th class="r"><span>${t("Posisi")}</span></th><th class="r"><span>${t("Nilai")}</span></th><th class="r"><span>${t("Porsi")}</span></th><th style="width:34%"><span>bearish · bullish</span></th><th class="r"><span>${t("Skor")}</span></th></tr></thead><tbody>${sektorRows(aset, total)}</tbody></table></div>`}
+      <div class="tblwrap"><table class="tbl" id="tblSektor"><thead><tr><th><span>${t("Sektor")}</span></th><th class="r"><span>${t("Posisi")}</span></th><th class="r"><span>${t("Porsi")}</span></th><th style="width:34%"><span>bearish · bullish</span></th><th class="r"><span>${t("Skor")}</span></th></tr></thead><tbody>${sektorRows(aset, total)}</tbody></table></div>`}
       ${!pantauSaja && (data.pantauan || []).length ? `<h2>${t("Pantauan")} <span class="muted">${t("belum dipegang")}</span></h2><div class="tblwrap"><table class="tbl" id="tblPantau"><tbody>${data.pantauan.map((a) => `<tr class="row" data-t="${esc(a.ticker)}" tabindex="0"><td><span class="sym">${esc(a.simbol)}</span><span class="sek">${esc(a.sektor)}</span></td><td class="r num">${esc(fp(a.harga, a.pasar))}</td><td class="r"><span class="badge ${cls(a.skor)}">${skorTxt(a.skor)}</span></td><td>${esc(a.label)}</td><td class="chev">${icon("chev")}</td></tr>`).join("")}</tbody></table></div>` : ""}
       <p class="disclaimer" style="padding-left:0">${pantauSaja ? t("Skor −100…+100 dari tren, momentum, volume, pola, trendline, dan support/resistance (harian; mingguan untuk konfluensi). Bukan rekomendasi investasi.") : t("Skor −100…+100 dari tren MA dan struktur swing, momentum, divergence, volume, breakout, pola chart dan candle, trendline, serta posisi terhadap support/resistance (harian; mingguan untuk konfluensi). Nilai dan P/L untuk konteks saja — angka resmi tetap dari tracker. Bukan rekomendasi investasi.")}</p>`;
 
@@ -547,16 +547,28 @@
     const g = {};
     aset.forEach((a) => { (g[a.sektor] = g[a.sektor] || []).push(a); });
     return Object.entries(g).map(([nama, xs]) => {
-      const v = xs.reduce((s, a) => s + (a.nilai_idr || 0), 0);
-      const s = v ? xs.reduce((t, a) => t + (a.nilai_idr || 0) * a.skor, 0) / v : xs.reduce((t, a) => t + a.skor, 0) / xs.length;
+      const v = xs.reduce((s, a) => s + (a.bobot || 0), 0);
+      const s = v ? xs.reduce((t, a) => t + (a.bobot || 0) * a.skor, 0) / v : xs.reduce((t, a) => t + a.skor, 0) / xs.length;
       return { nama, n: xs.length, v, s };
     }).sort((a, b) => b.v - a.v).map((r) => {
       const w = Math.abs(r.s) / 2, left = r.s >= 0 ? 50 : 50 - w;
-      return `<tr><td>${esc(r.nama)}</td><td class="r num">${r.n}</td><td class="r num">${rp(r.v)}</td><td class="r num muted">${pct(r.v / total * 100, false)}</td>
+      return `<tr><td>${esc(r.nama)}</td><td class="r num">${r.n}</td><td class="r num muted">${pct(r.v / total * 100, false)}</td>
         <td><div class="sekbar" role="img" aria-label="${t("Skor")} ${skorTxt(r.s)}"><span style="left:${left}%;width:${w}%;background:var(--${r.s >= 20 ? "bull" : r.s <= -20 ? "bear" : "neutral"})"></span></div></td>
         <td class="r"><span class="badge ${cls(r.s)}">${skorTxt(r.s)}</span></td></tr>`;
     }).join("");
   }
 
-  root.AT = { beliBadge, beliHtml, kelasBeli, esc, fp, num, pct, skorTxt, rp, cls, icon, sevIcon, biasIcon, renderPortofolio, KELAS, MINUS, urutTanda, tagTanda, sejakTanda, baru, tglPendek, sparkline, rsHtml, narasiHtml, dekatTag, aksiHtml, sikapPill, ist, sinyalHtml, poinSkor, ringkasAksi };
+  // Unduh CSV di browser (Pemindai IHSG, Gabungan). BOM supaya Excel membaca huruf non-ASCII; pemisah koma, desimal titik.
+  function unduhCsv(namaFile, kepala, baris) {
+    const sel = (v) => { const s = v == null ? "" : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const teks = "\ufeff" + [kepala, ...baris].map((r) => r.map(sel).join(",")).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([teks], { type: "text/csv;charset=utf-8" }));
+    a.download = namaFile;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  const angkaCsv = (v, n = 0) => (v == null || !isFinite(v) ? "" : Number(v).toFixed(n));
+
+  root.AT = { unduhCsv, angkaCsv, beliBadge, beliHtml, kelasBeli, esc, fp, num, pct, skorTxt, rp, cls, icon, sevIcon, biasIcon, renderPortofolio, KELAS, MINUS, urutTanda, tagTanda, sejakTanda, baru, tglPendek, sparkline, rsHtml, narasiHtml, dekatTag, aksiHtml, sikapPill, ist, sinyalHtml, poinSkor, ringkasAksi };
 })(typeof window !== "undefined" ? window : globalThis);

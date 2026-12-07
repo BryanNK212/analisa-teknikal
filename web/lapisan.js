@@ -90,7 +90,7 @@
         ctx.fillRect(0, atas, w, tinggi);
         garis([[0, atas], [w, atas]], T.aksen, "tegas", 1, 0.55);
         garis([[0, atas + tinggi], [w, atas + tinggi]], T.aksen, "tegas", 1, 0.55);
-        label.push({ y: atas, nama: zona.k, teks: zona.teks, warna: T.tAksen });
+        label.push({ y: atas, nama: zona.k, teks: zona.teks, warna: T.tAksen, pri: 3 });
         sumbu.push({ y: Y(zona.ke), harga: zona.ke, teks: zona.teks_ke || "", warna: SUMBU.aksen, pri: 3 },
           { y: Y(zona.dari), harga: zona.dari, teks: zona.teks_dari || "", warna: SUMBU.aksen, pri: 3 });
       }
@@ -142,7 +142,7 @@
     });
     gabung.forEach((g) => {
       garis([[0, g.y], [w, g.y]], g.warna, g.gaya, g.tebal, 0.9);
-      label.push({ y: g.y, nama: g.nama.join(" · "), teks: g.teks, warna: g.tWarna });
+      label.push({ y: g.y, nama: g.nama.join(" · "), teks: g.teks, warna: g.tWarna, pri: g.pri });
       sumbu.push({ y: g.y, harga: g.harga, teks: g.teks, warna: g.sWarna, pri: g.pri });
     });
 
@@ -159,18 +159,19 @@
     const penuh = (l) => `${l.nama}  ${l.teks}`;
     const xAkhir = X(L.n - 1);
     const ruang = xAkhir == null ? -1 : w - xAkhir - 12;  // ruang kosong di kanan bar terakhir
-    label.sort((a, b) => a.y - b.y).forEach((l) => {
+    // Label penting dulu (Stop, target, area beli, target pola), lalu sisanya; masing-masing dari atas ke bawah. Tempat yang dicoba: kanan (ruang
+    // kosong setelah bar terakhir) di atas/bawah garis, lalu tepi kiri di atas/bawah garis. Di chart rapat dipilih tempat
+    // yang tidak lebih dekat ke garis lain daripada ke garisnya sendiri (supaya label tidak terbaca milik garis tetangga);
+    // bila semua tempat seperti itu terisi, dipakai tempat pertama yang muat (seperti sebelumnya).
+    const yGaris = label.map((l) => l.y);
+    label.sort((a, b) => ((b.pri || 0) >= 3) - ((a.pri || 0) >= 3) || a.y - b.y).forEach((l) => {
       const s = o.hargaWajib ? penuh(l) : l.nama, lw = lebarTeks(s);
-      // Urutan tempat: kanan (ruang kosong setelah bar terakhir) di atas/bawah garis, lalu tepi kiri di atas/bawah garis.
       const muat = (x0, yy) => yy > TINGGI / 2 + 1 && yy < h - TINGGI / 2 - 1 && !tabrak({ x0, x1: x0 + lw, y0: yy - TINGGI / 2, y1: yy + TINGGI / 2 });
-      const sisi = lw > ruang ? [true] : [false, true];
-      let kiri = null, y = null;
-      for (const k of sisi) {
-        const x0 = k ? 6 : w - 6 - lw;
-        y = [l.y - 8, l.y + 9].find((yy) => muat(x0, yy));
-        if (y != null) { kiri = k; break; }
-      }
-      if (y == null) return;  // tidak ada tempat: garisnya tetap tampil, labelnya dilewati
+      const jelas = (yy) => !yGaris.some((g) => g !== l.y && Math.abs(yy - g) + 1 < Math.abs(yy - l.y));
+      const calon = [];
+      for (const k of lw > ruang ? [true] : [false, true]) for (const yy of [l.y - 8, l.y + 9]) if (muat(k ? 6 : w - 6 - lw, yy)) calon.push([k, yy]);
+      if (!calon.length) return;  // tidak ada tempat: garisnya tetap tampil, labelnya dilewati
+      const [kiri, y] = calon.find(([, yy]) => jelas(yy)) || calon[0];
       const x0 = kiri ? 6 : w - 6 - lw;
       kotak.push({ x0, x1: x0 + lw, y0: y - TINGGI / 2, y1: y + TINGGI / 2 });
       tulis(s, kiri ? 6 : w - 6, y, l.warna, kiri ? "left" : "right");

@@ -55,6 +55,11 @@ if (Test-Path (Join-Path $Folder "perbarui.py")) {
 
 $Out = Join-Path $Folder "output"
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
+# Log sesi sebelumnya disimpan satu generasi (*.log.lama), supaya galat yang membuat panel mati tidak langsung hilang.
+foreach ($n in @("panel.log", "panel_galat.log")) {
+  $p = Join-Path $Out $n
+  if ((Test-Path $p) -and ((Get-Item $p).Length -gt 0)) { try { Move-Item -Force $p "$p.lama" } catch { } }
+}
 $env:PYTHONDONTWRITEBYTECODE = "1"
 $env:PYTHONUTF8 = "1"
 $env:PYTHONIOENCODING = "utf-8"

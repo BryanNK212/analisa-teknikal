@@ -29,9 +29,22 @@ tumpang tindih (return 20 hari berurutan tidak independen), dan tanpa biaya tran
 bukan bukti statistik.
 
     python3 uji_skor.py            # tulis output/uji_skor.json dan cetak ringkasan
+
+Mode semua saham IDX (4 Des 2026): memakai cache Pemindai IHSG (cache/ihsg/*.JK.csv, ±885 saham) sebagai ganti
+44 aset portofolio, jadi bias pilihan jauh lebih kecil. Pada setiap hari hanya saham yang lolos saringan likuiditas
+Pemindai IHSG pada hari itu (nilai transaksi rata-rata 20 hari, harga, hari aktif; preset di pengaturan.json →
+ihsg_saringan) yang dihitung, supaya saham tidur tidak mengotori hasil. Biaya transaksi bawaan 0,4% pulang-pergi
+(beli ±0,15% + jual ±0,25%) dipotong dari return dan hasil R. Hasil ditulis ke output/uji_skor_ihsg.json
+(output/uji_skor.json milik tab Portofolio tidak disentuh).
+
+    python3 uji_skor.py --ihsg                    # semua hari (±15–20 menit di Mac)
+    python3 uji_skor.py --ihsg --tanpa-tumpang    # satu hari tiap 20 hari bursa per saham: return 20 hari tidak
+                                                  # saling tumpang tindih (±1 menit; sampel lebih kecil)
+    python3 uji_skor.py --ihsg --langkah 5 --biaya 0.3
 """
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from concurrent.futures import ProcessPoolExecutor
@@ -53,6 +66,39 @@ KATEGORI = ("Tren", "Momentum", "Pola chart", "Trendline", "Candlestick", "Diver
 AMBANG_KAT = 0.3      # |jumlah poin mentah kategori| di atas ini = kategori itu bullish / bearish hari itu
 HORISON_RENCANA = 40  # bar
 LEWATI = {"_JKSE", "_GSPC", "USDIDR_X"}  # pembanding & kurs, bukan aset
+BIAYA_IDX = 0.4       # % pulang-pergi (beli ±0,15% + jual ±0,25%), bawaan mode --ihsg
+# Diatur per proses lewat _atur() (ProcessPoolExecutor initializer): sumber data, langkah hari, biaya, saringan.
+CFG = {"folder": None, "langkah": 1, "biaya": 0.0, "saringan": None}
+
+
+def _atur(cfg: dict) -> None:
+    CFG.update(cfg)
+
+
+def _muat(nama_file: str, ticker: str):
+    if CFG["folder"]:
+        p = Path(CFG["folder"]) / f"{nama_file}.csv"
+        if not p.exists():
+            return None
+        try:
+            rows = [[float(x) for x in r.split(",")] for r in p.read_text().splitlines()[1:] if r.strip()]
+        except ValueError:
+            return None
+        return te.to_bars(rows) if len(rows) >= 30 else None
+    return tk.muat_cache(ticker)
+
+
+def _lolos_saringan(c, v, i: int) -> bool:
+    """Saringan likuiditas Pemindai IHSG, dihitung hanya dari data sampai hari i (tanpa data IDX harian)."""
+    S = CFG["saringan"]
+    if not S:
+        return True
+    a = max(0, i - 19)
+    nilai20 = sum(float(c[j]) * float(v[j]) for j in range(a, i + 1)) / (i + 1 - a)
+    aktif20 = sum(1 for j in range(a, i + 1) if v[j] > 0)
+    return (float(c[i]) >= S.get("harga_min", 0) and aktif20 >= S.get("hari_aktif_min", 0)
+            and nilai20 >= S.get("nilai_rata20_min", 0)
+            and not (S.get("nilai_hari_ini_min") and float(c[i]) * float(v[i]) < S["nilai_hari_ini_min"]))
 
 
 def _pasar(nama_file: str) -> str:
@@ -65,15 +111,18 @@ def _pasar(nama_file: str) -> str:
 
 def _satu(nama_file: str):
     ticker = nama_file.replace("_", "^", 1) if nama_file.startswith("_") else nama_file
-    b = tk.muat_cache(ticker)
+    b = _muat(nama_file, ticker)
     if b is None or len(b["c"]) < 260:
         return nama_file, []
     pasar = _pasar(nama_file)
     ac = ws.acuan_untuk(ticker, pasar)
     ba = tk.muat_cache(ac[0]) if ac else None
-    c, hi, lo = b["c"], b["h"], b["l"]
+    c, hi, lo, vol = b["c"], b["h"], b["l"], b["v"]
+    biaya = CFG["biaya"] if pasar == "idx" else 0.0
     baris = []
-    for i in range(200, len(c) - 1):
+    for i in range(200, len(c) - 1, max(1, CFG["langkah"])):
+        if not _lolos_saringan(c, vol, i):
+            continue
         bi = {k: v[: i + 1] for k, v in b.items()}
         try:
             a = te.analyze(bi, market=pasar, tf="1d")
@@ -86,15 +135,15 @@ def _satu(nama_file: str):
             sb = ws.skor_beli(a, aw, rs)["skor"]
         except Exception:  # noqa: BLE001
             sb = None
-        r = {h: (float(c[i + h]) / float(c[i]) - 1) * 100 if i + h < len(c) else None for h in HORISON}
+        r = {h: (float(c[i + h]) / float(c[i]) - 1) * 100 - biaya if i + h < len(c) else None for h in HORISON}
         kat = {}
         for x in a["signals"]:
             kat[x["cat"]] = kat.get(x["cat"], 0.0) + x["score"]
-        baris.append((float(b["t"][i]), int(a["score"]), r[5], r[20], kat, _hasil_rencana(a, c, hi, lo, i), sb))
+        baris.append((float(b["t"][i]), int(a["score"]), r[5], r[20], kat, _hasil_rencana(a, c, hi, lo, i, biaya), sb))
     return nama_file, baris
 
 
-def _hasil_rencana(a: dict, c, hi, lo, i: int):
+def _hasil_rencana(a: dict, c, hi, lo, i: int, biaya: float = 0.0):
     """("beli", "target"|"stop"|"belum", rr_rendah, hasil_R) · ("hindari", "turun"|"naik"|"belum", None, None) · None."""
     p, harga = a["plan"], float(c[i])
     akhir = min(len(c), i + 1 + HORISON_RENCANA)
@@ -108,7 +157,8 @@ def _hasil_rencana(a: dict, c, hi, lo, i: int):
             rr1 = (p.get("rr") or [None])[0]
             rendah = bool(rr1 is not None and rr1 < 1)
             risiko = harga - stop
-            R = (lambda keluar: (keluar - harga) / risiko) if risiko > 0 else (lambda keluar: None)
+            ongkos = harga * biaya / 100  # biaya pulang-pergi dalam rupiah per lembar
+            R = (lambda keluar: (keluar - harga - ongkos) / risiko) if risiko > 0 else (lambda keluar: None)
             for j in range(i + 1, akhir):
                 if c[j] < stop:
                     return ("beli", "stop", rendah, R(float(c[j])))
@@ -174,16 +224,39 @@ def _ringkas(nilai: list[float]) -> dict:
 
 
 def main() -> None:
-    nama = sorted(p.stem for p in (FOLDER / "cache" / "ohlc").glob("*.csv") if p.stem not in LEWATI)
-    with ProcessPoolExecutor() as ex:
-        semua = dict(ex.map(_satu, nama))
+    ap = argparse.ArgumentParser(description="Uji keandalan skor pada data lama (tanpa menarik data baru).")
+    ap.add_argument("--ihsg", action="store_true", help="semua saham IDX dari cache Pemindai IHSG (cache/ihsg)")
+    ap.add_argument("--langkah", type=int, default=None, help="ambil satu hari tiap N hari bursa (bawaan 1)")
+    ap.add_argument("--tanpa-tumpang", action="store_true", help="= --langkah 20: return 20 hari tidak tumpang tindih")
+    ap.add_argument("--biaya", type=float, default=None, help="biaya pulang-pergi saham IDX dalam %% (bawaan 0; --ihsg: 0,4)")
+    ap.add_argument("--keluaran", default=None, help="nama berkas hasil di output/")
+    args = ap.parse_args()
+    langkah = args.langkah or (20 if args.tanpa_tumpang else 1)
+    biaya = args.biaya if args.biaya is not None else (BIAYA_IDX if args.ihsg else 0.0)
+    cfg = {"folder": None, "langkah": langkah, "biaya": biaya, "saringan": None}
+    if args.ihsg:
+        import pemindai as pm  # saringan likuiditas yang sama dengan Pemindai IHSG
+        folder = FOLDER / "cache" / "ihsg"
+        nama = sorted(p.stem for p in folder.glob("*.JK.csv"))
+        cfg.update(folder=str(folder), saringan=pm.saringan(tk.muat_pengaturan()))
+        keluaran = args.keluaran or "uji_skor_ihsg.json"
+    else:
+        nama = sorted(p.stem for p in (FOLDER / "cache" / "ohlc").glob("*.csv") if p.stem not in LEWATI)
+        keluaran = args.keluaran or "uji_skor.json"
+    _atur(cfg)
+    print(f"{len(nama)} aset · langkah {langkah} hari · biaya {biaya:g}%" + (" · saringan Pemindai IHSG" if cfg["saringan"] else ""), flush=True)
+    with ProcessPoolExecutor(initializer=_atur, initargs=(cfg,)) as ex:
+        semua = dict(ex.map(_satu, nama, chunksize=4))
     hasil = {"dibuat": datetime.now(timezone.utc).isoformat(timespec="seconds"), "versi_mesin": te.VERSION,
-             "aset": sum(1 for v in semua.values() if v), "pasar": {}}
+             "aset": sum(1 for v in semua.values() if v), "pasar": {},
+             "mode": "ihsg" if args.ihsg else "portofolio", "langkah": langkah, "biaya_pct": biaya}
+    if cfg["saringan"]:
+        hasil["saringan"] = {k: cfg["saringan"].get(k) for k in ("nilai_rata20_min", "nilai_hari_ini_min", "harga_min", "hari_aktif_min")}
     tgl = [t for v in semua.values() for t, *_ in v]
     if tgl:
         hasil["dari"] = datetime.fromtimestamp(min(tgl), timezone.utc).strftime("%Y-%m-%d")
         hasil["sampai"] = datetime.fromtimestamp(max(tgl), timezone.utc).strftime("%Y-%m-%d")
-    for pasar in ("idx", "us", "crypto", "semua"):
+    for pasar in (("idx",) if args.ihsg else ("idx", "us", "crypto", "semua")):
         data = [x for k, v in semua.items() if pasar == "semua" or _pasar(k) == pasar for x in v]
         if not data:
             continue
@@ -216,10 +289,15 @@ def main() -> None:
         blok["skor_beli"] = beli
         hasil["pasar"][pasar] = blok
     hasil["horison_rencana"] = HORISON_RENCANA
-    hasil["catatan"] = ("Sampel hanya aset yang pernah dipindai (bias pilihan); hari-hari tumpang tindih sehingga tidak "
-                        "independen; tanpa biaya transaksi. Gambaran kasar, bukan bukti statistik.")
+    hasil["catatan"] = ("Semua saham IDX di cache Pemindai IHSG yang lolos saringan likuiditas pada hari itu; "
+                        if args.ihsg else "Sampel hanya aset yang pernah dipindai (bias pilihan); ") + (
+                        "hari-hari tumpang tindih sehingga tidak independen; " if langkah < 20 else
+                        "satu hari tiap 20 hari bursa per saham, tetapi saham-saham pada tanggal yang sama tetap bergerak bersama; ") + (
+                        f"biaya {biaya:g}% pulang-pergi sudah dipotong (saham IDX). " if biaya else "tanpa biaya transaksi. ") + \
+                       "Gambaran kasar, bukan bukti statistik."
     (FOLDER / "output").mkdir(exist_ok=True)
-    (FOLDER / "output" / "uji_skor.json").write_text(json.dumps(hasil, ensure_ascii=False, indent=1))
+    (FOLDER / "output" / keluaran).write_text(json.dumps(hasil, ensure_ascii=False, indent=1))
+    print(f"\nHasil: output/{keluaran}")
     for pasar, blok in hasil["pasar"].items():
         print(f"\n== {pasar}: {blok['aset']} aset, {blok['hari']} hari ==")
         for h in HORISON:

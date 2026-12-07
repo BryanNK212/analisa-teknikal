@@ -10,7 +10,7 @@ Analisa teknikal otomatis untuk **saham IDX, saham AS, kripto, indeks, dan forex
    - **Cek aset**: ketik ticker apa saja, pilih timeframe 5m, 15m, 30m, 1h, 4h, 1D, 1W, atau 1M.
    - **Skor beli 0–100**: seberapa layak dibeli sekarang dari sisi teknikal (tren 1D+1W, lokasi harga, imbal hasil vs risiko, kekuatan vs pasar, momentum & volume). Juga muncul sebagai kolom di Daftar pantau dan di kartu ekstensi. Bukan jaminan dan tidak menghitung valuasi atau berita.
    - **Kesimpulan semua timeframe**: di tab Ringkasan, skor dan rencana 1H, 4H, 1D, 1W, 1M berdampingan, satu **skor gabungan** (rata-rata tertimbang; 1D dan 1W paling berat), kesimpulan arah jangka pendek/menengah/panjang, dan saran langkah dengan level dari timeframe 1D.
-   - **Pemindai IHSG**: semua saham BEI yang cukup likuid (nilai transaksi rata-rata 20 hari ≥ Rp1 M, harga ≥ Rp50, aktif ≥ 15 dari 20 hari) dianalisa sekaligus; tanda yang baru muncul dibanding hari bursa sebelumnya diberi label Baru. Jalan saat tombol diklik dan otomatis sekali tiap hari bursa setelah 16:30 WIB selama panel menyala; jumlah tanda baru muncul di tab dan di ikon ekstensi. Pindai pertama butuh beberapa menit. Atur di `pengaturan.json` (`ihsg_otomatis`, `ihsg_jam`, `ihsg_saringan`).
+   - **Pemindai IHSG**: semua saham BEI yang cukup likuid (nilai transaksi rata-rata 20 hari ≥ Rp1 M, harga ≥ Rp50, aktif ≥ 15 dari 20 hari) dianalisa sekaligus; tanda yang baru muncul dibanding hari bursa sebelumnya diberi label Baru. Jalan saat tombol diklik dan otomatis sekali tiap hari bursa setelah 16:30 WIB selama panel menyala; jumlah tanda baru muncul di tab dan di ikon ekstensi. Pindai pertama butuh beberapa menit. Atur di `pengaturan.json` (`ihsg_otomatis`, `ihsg_jam`, `ihsg_saringan`; kode tambahan di `ihsg_tambahan`). Tombol **Ekspor CSV** mengunduh baris yang sedang tampil (sesuai saringan dan urutan tabel), lengkap dengan area beli, stop, dan target 1.
    - **Daftar pantau**: ticker pilihanmu sendiri, dianalisa sekaligus dalam satu tabel.
 2. **Ekstensi browser** (Chrome, Edge, Brave, Arc) untuk TradingView, Stockbit, Binance, Tokocrypto, Indodax, Bybit, OKX, Yahoo Finance, dan Google Finance. Saat kamu membuka chart, ekstensi membaca simbolnya, lalu menampilkan kartu skor kecil di halaman itu dan analisa lengkap di panel samping. Di TradingView, garis support/resistance, rencana, trendline, dan pola juga digambar langsung di atas chart.
 3. **Tombol ID | EN** untuk mengganti bahasa di semua tampilan sekaligus. Pilihan bahasa diingat.
@@ -136,7 +136,7 @@ Bobot tiap pola melihat konteksnya: lokasi (dekat support/resistance atau MA), v
 
 ## Privasi
 
-Program berjalan sepenuhnya di komputermu. Yang diambil dari internet hanya data harga (Yahoo Finance dan Binance), daftar saham dari situs IDX untuk Pemindai IHSG (sering ditolak situsnya; ada daftar cadangan), dan pemeriksaan versi baru di repo ini. Tidak perlu login atau akun apa pun, dan tidak ada data yang dikirim ke tempat lain. Ekstensi hanya membaca simbol di situs pada tabel di atas, dan hanya bicara dengan panel lokal (`127.0.0.1`).
+Program berjalan sepenuhnya di komputermu. Yang diambil dari internet hanya data harga (Yahoo Finance dan Binance), daftar saham dari situs IDX untuk Pemindai IHSG (sering ditolak situsnya; ada daftar cadangan), dan pemeriksaan versi baru di repo ini. Tidak perlu login atau akun apa pun, dan tidak ada data yang dikirim ke tempat lain. Bila folder portofolio diisi, jumlah lembar, modal, dan nilai rupiah hanya dipakai di memori (untuk bobot): tidak ditulis ke berkas hasil, tidak dikirim ke browser, dan data portofolio ditolak bila diminta dari ekstensi, port lain, atau situs lain. Saham yang dibuka dari tab Portofolio tidak masuk daftar "Terakhir". Ekstensi hanya membaca simbol di situs pada tabel di atas, dan hanya bicara dengan panel lokal (`127.0.0.1`).
 
 ## Pengaturan (`pengaturan.json`)
 
@@ -165,7 +165,7 @@ Dibuat otomatis saat pertama jalan.
 | `bahasa.py`, `web/bahasa.js` | versi bahasa Inggris |
 | `teknikal.py` | pemindai daftar pantau |
 | `pemindai.py`, `daftar_ihsg.json` | Pemindai IHSG dan daftar kode sahamnya |
-| `uji_skor.py` | uji keandalan skor pada data lama (manual) |
+| `uji_skor.py` | uji keandalan skor pada data lama (manual). `python3 uji_skor.py --ihsg` menguji semua saham IDX dari cache Pemindai IHSG dengan saringan likuiditas yang sama dan biaya transaksi 0,4% (`--tanpa-tumpang` = satu hari tiap 20 hari bursa); hasil di `output/uji_skor_ihsg.json` |
 | `perbarui.py`, `rilis.json` | pembaruan otomatis dari repo ini |
 | `web/` | tampilan panel |
 | `ekstensi/` | ekstensi browser |

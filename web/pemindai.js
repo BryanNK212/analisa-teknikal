@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   const B = root.ATB, t = B.t;
-  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, tglPendek } = root.AT;
+  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, tglPendek, unduhCsv, angkaCsv } = root.AT;
   const P = { data: null, saring: { baru: null, arah: "semua", beli: 0, cari: "" }, urut: ["baru", -1], semua: false, poll: null, onOpen: null, el: null };
 
   function rupiah(x) {
@@ -56,10 +56,29 @@
     });
   }
 
+  function barisUrut(d) {
+    const [k, dir] = P.urut;
+    return saring(d.aset || []).sort((a, b) => { const x = nilaiUrut(a, k), y = nilaiUrut(b, k); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  }
+  // Ekspor CSV: baris yang sedang tampil (saringan dan urutan sama dengan tabel). Murni teknikal.
+  function eksporCsv() {
+    const d = P.data;
+    if (!d) return;
+    const g = angkaCsv;
+    const kepala = ["Kode", "Harga", "Perubahan %", "Skor teknikal", "Label", "Tren", "Skor beli", "Label skor beli", "Nilai transaksi",
+      "Nilai rata-rata 20 hari", "S1", "R1", "Area beli bawah", "Area beli atas", "Stop", "Target 1", "Langkah (1D)", "Tanda baru", "Tanda"].map(t);
+    const isi = barisUrut(d).map((a) => {
+      const sb = a.skor_beli || {}, z = a.area || [];
+      return [a.kode, g(a.harga), g(a.chg, 2), g(a.skor), a.label || "", a.tren || "", g(sb.skor), sb.label || "", g(a.nilai), g(a.nilai20),
+        g(a.s1), g(a.r1), g(z[0]), g(z[1]), g(a.stop), g(a.t1), a.langkah || "", g(a.baru_n), (a.bendera || []).map((f) => f.teks).join(" | ")];
+    });
+    unduhCsv(`pemindai_ihsg_${String(d.tanggal_bursa || "").slice(0, 10) || "hasil"}.csv`, kepala, isi);
+  }
+
   function gambarTabel() {
     const el = P.el, d = P.data;
     const [k, dir] = P.urut;
-    const rows = saring(d.aset || []).sort((a, b) => { const x = nilaiUrut(a, k), y = nilaiUrut(b, k); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+    const rows = barisUrut(d);
     const batas = P.semua ? rows.length : 150;
     el.querySelectorAll("#tblIhsg th").forEach((th) => {
       const b = th.querySelector(".sort");
@@ -87,6 +106,7 @@
       : t("Belum pernah dipindai.");
     return `<div class="porto-head"><div><h1>${t("Pemindai IHSG")}</h1><div class="meta">${meta}</div></div>
       <div class="act"><span class="muted" id="ihsgInfo" role="status">${infoHtml(st)}</span>
+      ${d ? `<button type="button" class="btn" id="ihsgCsv" title="${esc(t("Unduh baris yang sedang tampil (sesuai saringan dan urutan tabel) sebagai CSV"))}">${t("Ekspor CSV")}</button>` : ""}
       <button type="button" class="btn primary" id="btnIhsg" ${jalan ? "disabled" : ""}>${icon("refresh")}${t("Pindai IHSG")}</button></div></div>`;
   }
 
@@ -154,6 +174,8 @@
   }
 
   function pasangTombol() {
+    const c = P.el.querySelector("#ihsgCsv");
+    if (c) c.addEventListener("click", eksporCsv);
     const b = P.el.querySelector("#btnIhsg");
     if (b) b.addEventListener("click", async () => {
       b.disabled = true;

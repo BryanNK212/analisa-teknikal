@@ -321,7 +321,12 @@ def _yfinance(code: str, tf: str, err) -> tuple[dict | None, dict]:
     try:
         import yfinance as yf
         iv, rng = te._YAHOO_TF.get(tf, ("1d", "5y"))
-        df = yf.download(code, period=rng, interval=iv, auto_adjust=False, progress=False)
+        awal = te.yahoo_awal_intraday(iv)  # intraday: tanggal awal eksplisit di dalam batas Yahoo (period=730d ditolak)
+        if awal:
+            from datetime import datetime as _dt, timezone as _tz
+            df = yf.download(code, start=_dt.fromtimestamp(awal, _tz.utc).strftime("%Y-%m-%d"), interval=iv, auto_adjust=False, progress=False)
+        else:
+            df = yf.download(code, period=rng, interval=iv, auto_adjust=False, progress=False)
         if hasattr(df.columns, "nlevels") and df.columns.nlevels > 1:
             df = df.droplevel(1, axis=1)
         b = tk._dari_dataframe(df)
@@ -847,6 +852,8 @@ def baca_fundamental() -> dict:
                                               "cakupan", "tanggal_laporan", "skor_lalu", "nama", "sektor")}
             for x in ("skor", "skor_lalu", "mos", "wajar", "harga", "cakupan"):
                 baris[k][x] = _angka(baris[k][x])
+            # Data ringkas (Yahoo tanpa laporan rinci): tandanya berlevel info, jadi dibawa sebagai bendera sendiri.
+            baris[k]["ringkas"] = any(isinstance(tn, dict) and tn.get("kode") == "data_ringkas" for tn in b.get("tanda") or [])
             pil = baris[k]["pilar"]
             baris[k]["pilar"] = {str(kk): _angka(v) for kk, v in pil.items()} if isinstance(pil, dict) else {}
             baris[k]["tanda"] = tanda
@@ -894,6 +901,14 @@ def gabungan_data(bahasa: str) -> dict:
         basi = bool(td.get("tanggal_bursa")) and td["tanggal_bursa"] < _hari_bursa_tutup()
     except (TypeError, KeyError):
         basi = False
+    # Skor beli per kode di pindai hari bursa sebelumnya (arsip Pemindai IHSG; kolom "beli" ada sejak 4 Des 2026),
+    # untuk penanda "baru masuk Kandidat beli". Fundamental hari sebelumnya = skor_lalu dari Analisa Fundamental.
+    beli_lalu, dasar = {}, td.get("tanggal_dasar")
+    if dasar and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(dasar)):
+        arsip = _baca(IHSG_DIR / "arsip" / f"ihsg_{dasar}.json") or {}
+        for kk, v in (arsip.get("aset") or {}).items():
+            if isinstance(v, dict) and _angka(v.get("beli")) is not None:
+                beli_lalu[str(kk).upper().replace(".JK", "")] = v["beli"]
     baris = []
     for kode in sorted(set(F["baris"]) | set(tek)):
         a, b = tek.get(kode), F["baris"].get(kode)
@@ -906,7 +921,9 @@ def gabungan_data(bahasa: str) -> dict:
             r["tek"] = {"skor": a.get("skor"), "label": a.get("label"), "tren": a.get("tren"), "skor_beli": sb,
                         "langkah": a.get("langkah"), "sikap": a.get("sikap"), "harga": a.get("harga"), "chg": a.get("chg"),
                         "nilai20": a.get("nilai20"), "baru_n": a.get("baru_n"), "rsi": a.get("rsi"), "s1": a.get("s1"),
-                        "r1": a.get("r1"), "bendera": fl[:6]}
+                        "r1": a.get("r1"), "bendera": fl[:6],
+                        "area": [_angka(x) for x in a["area"][:2]] if isinstance(a.get("area"), list) and len(a["area"]) >= 2 else None,
+                        "stop": _angka(a.get("stop")), "t1": _angka(a.get("t1"))}
         if b:
             tanda = sorted(b["tanda"], key=lambda t: ("merah", "oranye", "hijau").index(t["level"]))
             r["fund"] = {"ada": True, "kode": kode, **{k: v for k, v in b.items() if k != "tanda"},
@@ -915,13 +932,15 @@ def gabungan_data(bahasa: str) -> dict:
                          "fund_min": F["fund_min"], "beli_min": F["beli_min"]}
         r["harga"] = (a or {}).get("harga") or (b or {}).get("harga")
         r["grup"] = "tanpa_fund" if not b else _grup(b["skor"], (sb or {}).get("skor"), F)
+        if r["grup"] == "kandidat" and kode in beli_lalu and b.get("skor_lalu") is not None:
+            r["kandidat_baru"] = not (b["skor_lalu"] >= F["fund_min"] and beli_lalu[kode] >= F["beli_min"])
         baris.append(r)
     baris.sort(key=lambda r: (GRUP_URUT[r["grup"]], -((r.get("fund") or {}).get("skor") or 0) - (((r.get("tek") or {}).get("skor_beli") or {}).get("skor") or 0)))
     return {"ok": True, "ada": True, "baris": baris, "ambang": ambang_gabungan(), "url_fund": F["url"],
             "fund": {"waktu": F["waktu"], "harga_tanggal": F.get("harga_tanggal"), "harga_waktu": F.get("harga_waktu"), "n": len(F["baris"])},
             "tek": {"ada": bool(td), "waktu": td.get("waktu"), "tanggal_bursa": td.get("tanggal_bursa"), "lolos": _angka(td.get("lolos")), "basi": basi,
                     "final": _tanggal_final(td.get("tanggal_bursa"), td.get("waktu"))},
-            "status": T.get("status")}
+            "status": T.get("status"), "dasar_kandidat": dasar if beli_lalu else None}
 
 
 FUND_JAM_FINAL = (16, 15)  # Analisa Fundamental baru memakai harga hari itu setelah 16.15 WIB (sebelumnya harga sesi berjalan)
@@ -1131,7 +1150,11 @@ class Penangan(BaseHTTPRequestHandler):
             return self._json({"ok": False, "pesan": f"Something went wrong: {exc}" if bahasa == "en" else f"Terjadi kesalahan: {exc}"}, 500)
 
     def _dari_analisa(self) -> bool:
-        """Permintaan dari ekstensi (panel samping, kartu, badge) atau halaman ?embed=1 / ?mandiri=1."""
+        """Permintaan dari ekstensi (panel samping, kartu, badge), halaman ?embed=1 / ?mandiri=1, atau dari luar panel
+        ini: port lain di komputer ini (mis. Analisa Fundamental 8769) atau situs lain (Sec-Fetch-Site same-site /
+        cross-site). Semua itu mendapat mode analisa: tanpa data portofolio, tab Gabungan, maupun pengubah pengaturan."""
+        if (self.headers.get("Sec-Fetch-Site") or "").lower() in ("same-site", "cross-site"):
+            return True
         asal = (self.headers.get("Origin") or "") + " " + (self.headers.get("Referer") or "")
         if "chrome-extension://" in asal:
             return True

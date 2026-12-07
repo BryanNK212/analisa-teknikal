@@ -437,6 +437,12 @@ def _analisa_satu(arg):
             fl.append({"level": "hijau", "teks": f"Skor beli {sb['skor']} ({sb['label'].lower()})"})
         ra = ws.rencana_aksi(r)
         ra_en = bh.rencana_aksi_en(r)
+        # Rencana beli 1D (hanya bila mesin menyusun rencana beli): untuk detail dan ekspor CSV di tab Gabungan.
+        rb = {}
+        p = r.get("plan") or {}
+        if p.get("bias") == "long" and p.get("entry_zone") and p.get("stop_loss") is not None:
+            rb = {"area": [float(p["entry_zone"][0]), float(p["entry_zone"][1])], "stop": float(p["stop_loss"]),
+                  "t1": float(p["targets"][0]) if p.get("targets") else None}
         tag = []
         if (ind.get("atr_pct") or 0) >= 8:
             tag.append("volatil")
@@ -446,7 +452,7 @@ def _analisa_satu(arg):
                 "skor_beli": sb, "bendera": fl, "langkah": ra.get("ringkas") or ra.get("judul", ""),
                 "langkah_en": ra_en.get("ringkas") or ra_en.get("judul", ""), "sikap": ra.get("sikap"),
                 "rr_rendah": bool(ra.get("rr_rendah")), "atr_pct": ind.get("atr_pct"), "rsi": ind.get("rsi14"),
-                "tag": tag, "s1": (r["support"] or [{}])[0].get("price"), "r1": (r["resistance"] or [{}])[0].get("price")}
+                "tag": tag, "s1": (r["support"] or [{}])[0].get("price"), "r1": (r["resistance"] or [{}])[0].get("price"), **rb}
     except Exception as exc:  # noqa: BLE001
         return {"kode": kode, "galat": str(exc)[:120]}
 
@@ -559,7 +565,9 @@ def main(argv=None) -> int:
             "baru_total": baru_total, "aset": aset, "durasi": round(time.time() - mulai, 1), "peringatan": peringatan})
         _tulis_json(OUT / "ihsg.json", dump)
         # arsip ringkas untuk pembanding besok: kode tanda + sejak
-        arsip = {"tanggal": hari_ini, "aset": {a["kode"]: {"skor": a["skor"], "tanda": {f["kode"]: f["sejak"] for f in a["bendera"]}}
+        # "beli" (sejak 4 Des 2026): skor beli hari itu, untuk penanda "baru masuk Kandidat beli" di tab Gabungan.
+        arsip = {"tanggal": hari_ini, "aset": {a["kode"]: {"skor": a["skor"], "beli": a["skor_beli"]["skor"],
+                                                           "tanda": {f["kode"]: f["sejak"] for f in a["bendera"]}}
                                                for a in aset}}
         _tulis_json(OUT / "arsip" / f"ihsg_{hari_ini}.json", arsip)
         pesan = f"{len(aset)} dari {len(kode)} saham lolos saringan; {baru_total} tanda baru." + (f" Peringatan: {peringatan}" if peringatan else "")

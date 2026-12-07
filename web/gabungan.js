@@ -5,8 +5,8 @@
 (function (root) {
   "use strict";
   const B = root.ATB, t = B.t;
-  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, beliHtml, tglPendek } = root.AT;
-  const G = { cache: null, el: null, onOpen: null, saring: { grup: "semua", cari: "", sektor: "" }, urut: ["grup", 1], buka: null, semua: false };
+  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, beliHtml, tglPendek, unduhCsv, angkaCsv } = root.AT;
+  const G = { cache: null, el: null, onOpen: null, saring: { grup: "semua", cari: "", sektor: "", merah: false, rinci: false, mos: false }, urut: ["grup", 1], buka: null, semua: false };
   const waktu = (iso) => { try { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso || "—" : d.toLocaleString(B.lokalTanggal, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
 
   // ---------- teks & potongan tampilan fundamental ----------
@@ -71,7 +71,33 @@
   function saring(rows) {
     const S = G.saring, q = S.cari.trim().toUpperCase();
     return rows.filter((r) => (S.grup === "semua" || r.grup === S.grup) && (!S.sektor || (r.sektor || "") === S.sektor)
-      && (!q || r.kode.includes(q) || (r.nama || "").toUpperCase().includes(q)));
+      && (!q || r.kode.includes(q) || (r.nama || "").toUpperCase().includes(q))
+      // Saringan cepat fundamental: saham tanpa hasil fundamental tidak lolos (kualitasnya tidak diketahui).
+      && (!S.merah || (r.fund && !(r.fund.tanda || []).some((x) => x.level === "merah")))
+      && (!S.rinci || (r.fund && !r.fund.ringkas))
+      && (!S.mos || (r.fund && r.fund.mos != null && r.fund.mos >= 0.2)));
+  }
+  function barisUrut(d) {
+    const [k, dir] = G.urut;
+    return saring(d.baris).sort((a, b) => { const x = nilaiUrut(a, k), y = nilaiUrut(b, k); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+  }
+  // ---------- ekspor CSV (baris yang sedang tampil, urutan sama dengan tabel) ----------
+  function eksporCsv() {
+    const d = G.cache;
+    if (!d || !d.ada) return;
+    const ang = angkaCsv;
+    const kepala = ["Kode", "Nama", "Sektor", "Kelompok", "Baru masuk kandidat", "Skor fundamental", "Label fundamental", "Kualitas x harga",
+      "MoS %", "Harga wajar", "Data ringkas", "Tanda merah fundamental", "Skor beli", "Label skor beli", "Skor teknikal", "Harga", "Perubahan %",
+      "Area beli bawah", "Area beli atas", "Stop", "Target 1", "S1", "R1", "Langkah (1D)"].map(t);
+    const isi = barisUrut(d).map((r) => {
+      const f = r.fund || {}, k = r.tek || {}, sb = k.skor_beli || {}, a = k.area || [];
+      return [r.kode, r.nama, r.sektor ? sektorNm(r.sektor) : "", t(F_GRUP[r.grup] || r.grup), r.kandidat_baru ? t("ya") : "",
+        ang(f.skor), fTeks(F_LABEL, f.label), fTeks(F_KELAS, f.kelas), f.mos != null ? ang(f.mos * 100, 1) : "", ang(f.wajar),
+        r.fund ? (f.ringkas ? t("ya") : t("tidak")) : "", (f.tanda || []).filter((x) => x.level === "merah").map((x) => x.teks).join(" | "),
+        ang(sb.skor), sb.label || "", ang(k.skor), ang(r.harga), ang(k.chg, 2), ang(a[0]), ang(a[1]), ang(k.stop), ang(k.t1), ang(k.s1), ang(k.r1),
+        k.langkah || ""];
+    });
+    unduhCsv(`gabungan_${String((d.tek && d.tek.tanggal_bursa) || "").slice(0, 10) || "hasil"}.csv`, kepala, isi);
   }
   function tandaSel(r) {
     const fm = r.fund ? (r.fund.tanda || []).filter((x) => x.level === "merah") : [];
@@ -86,7 +112,7 @@
   function baris(r) {
     const tk = r.tek, f = r.fund;
     return `<tr class="row${G.buka === r.kode ? " terbuka" : ""}" data-k="${esc(r.kode)}" tabindex="0" aria-expanded="${G.buka === r.kode}">
-      <td><span class="sym">${esc(r.kode)}</span>${r.nama ? `<span class="gab-nama" title="${esc(r.nama)}">${esc(r.nama.replace(/^PT\.? /i, "").replace(/ Tbk\.?$/i, ""))}</span>` : ""}</td>
+      <td>${r.kandidat_baru ? `<span class="tbaru" title="${esc(t("Baru masuk Kandidat beli dibanding pindai {tgl}", { tgl: tglIso(G.cache.dasar_kandidat) }))}">${t("Baru")}</span>` : ""}<span class="sym">${esc(r.kode)}</span>${r.nama ? `<span class="gab-nama" title="${esc(r.nama)}">${esc(r.nama.replace(/^PT\.? /i, "").replace(/ Tbk\.?$/i, ""))}</span>` : ""}</td>
       <td class="r num">${r.harga != null ? esc(fp(r.harga, "idx")) : "—"}${tk && tk.chg != null ? `<span class="delta ${tk.chg >= 0 ? "up" : "down"}">${pct(tk.chg)}</span>` : ""}</td>
       <td>${fundGrup(r.grup)}</td>
       <td class="r">${fundSel(f && { ...f, merah: (f.tanda || []).filter((x) => x.level === "merah").map((x) => x.teks) })}</td>
@@ -105,6 +131,7 @@
         ${tk.langkah ? `<p class="langkah1" style="margin-top:8px">→ ${esc(tk.langkah)}</p>` : ""}
         ${(tk.bendera || []).length ? `<div class="fund-tanda">${tk.bendera.map((x) => `<div class="sig">${sevIcon(x.level)}<span class="t">${x.baru ? `<span class="tbaru">${t("Baru")}</span>` : ""}${esc(x.teks)}</span></div>`).join("")}</div>` : ""}
         <p class="note">${[tk.s1 != null ? "S1 " + esc(fp(tk.s1, "idx")) : "", tk.r1 != null ? "R1 " + esc(fp(tk.r1, "idx")) : "", tk.rsi != null ? "RSI " + num(tk.rsi, 0) : ""].filter(Boolean).join(" · ")}</p>
+        ${tk.area && tk.area[0] != null ? `<p class="note">${[t("Area beli") + " " + esc(fp(tk.area[0], "idx")) + "–" + esc(fp(tk.area[1], "idx")), tk.stop != null ? t("Stop") + " " + esc(fp(tk.stop, "idx")) : "", tk.t1 != null ? t("Target 1") + " " + esc(fp(tk.t1, "idx")) : ""].filter(Boolean).join(" · ")}</p>` : ""}
         <div class="fund-aksi"><button type="button" class="btn small" data-chart="${esc(r.kode)}">${icon("chart")}${t("Buka chart di Cek aset")}</button></div></div>`
       : `<div class="gab-kol"><h3>${t("Teknikal")}</h3><p class="note">${t("Tidak ada di hasil Pemindai IHSG (tidak lolos saringan likuiditasnya). Chart-nya tetap bisa dibuka di Cek aset.")}</p>
         <div class="fund-aksi"><button type="button" class="btn small" data-chart="${esc(r.kode)}">${icon("chart")}${t("Buka chart di Cek aset")}</button></div></div>`;
@@ -116,7 +143,7 @@
   function gambarTabel() {
     const el = G.el, d = G.cache;
     const [k, dir] = G.urut;
-    const rows = saring(d.baris).sort((a, b) => { const x = nilaiUrut(a, k), y = nilaiUrut(b, k); return (x > y ? 1 : x < y ? -1 : 0) * dir; });
+    const rows = barisUrut(d);
     const batas = G.semua ? rows.length : 200;
     el.querySelectorAll("#tblGab th").forEach((th) => {
       const b = th.querySelector(".sort");
@@ -141,9 +168,13 @@
     const meta = [tk.ada ? t("Teknikal: Pemindai IHSG {w} · {n} saham", { w: esc(waktu(tk.waktu)), n: esc(tk.lolos) }) : t("Pemindai IHSG belum pernah dijalankan."),
       t("Fundamental: dinilai {w}, harga per {tgl} · {n} emiten", { w: esc(waktu(fu.waktu)), tgl: esc(tglIso(fu.harga_tanggal || fu.waktu)), n: esc(fu.n) })].join(" · ");
     el.innerHTML = `<div class="porto-head"><div><h1>${t("Gabungan")}</h1><div class="meta">${meta}</div></div>
-        <div class="act"><a class="btn buka-fund" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
+        <div class="act"><button type="button" class="btn" id="gabCsv" title="${esc(t("Unduh baris yang sedang tampil (sesuai saringan dan urutan tabel) sebagai CSV"))}">${t("Ekspor CSV")}</button><a class="btn buka-fund" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
       ${tk.basi ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Hasil Pemindai IHSG belum diperbarui sejak hari bursa terakhir; skor beli bisa sudah berubah. Jalankan Pindai IHSG.")}</p>` : ""}
       ${fu.harga_tanggal && (tk.final || tk.tanggal_bursa) && fu.harga_tanggal < (tk.final || tk.tanggal_bursa) ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Harga fundamental masih per {f}, sedangkan Pemindai IHSG per {t}: MoS dan kelompok memakai harga lama. Buka Analisa Fundamental sekali; ia menilai ulang otomatis dengan harga terbaru tanpa internet (±3 detik).", { f: esc(tglIso(fu.harga_tanggal)), t: esc(tglIso(tk.final || tk.tanggal_bursa)) })}</p>` : ""}
+      ${(() => {  // saham yang hari ini baru naik ke Kandidat beli (dibanding pindai hari bursa sebelumnya)
+        const nb = d.baris.filter((r) => r.kandidat_baru).map((r) => r.kode);
+        return nb.length ? `<p class="note gab-baru"><span class="tbaru">${t("Baru")}</span>${esc(t("{n} saham baru masuk Kandidat beli dibanding pindai {tgl}: {daftar}", { n: nb.length, tgl: tglIso(d.dasar_kandidat), daftar: nb.join(", ") }))}</p>` : "";
+      })()}
       <div class="filters gab-ambang">
         <span class="muted">${t("Kelompok")}:</span>
         <label>${t("Fundamental ≥")} <input type="number" id="gabFund" min="0" max="100" step="5" value="${num(A.fund_min, 0)}"></label>
@@ -153,6 +184,8 @@
       <div class="filters ihsg-saring gab-saring">
         <div class="chips" role="group" aria-label="${t("Kelompok fundamental + teknikal")}">${["semua", "kandidat", "pantau", "trading", "lewati", "tanpa_tek", "tanpa_fund"].filter((g) => g === "semua" || n[g])
           .map((g) => `<button type="button" class="chip sans g-${g}" data-grup="${g}" aria-pressed="${G.saring.grup === g}" ${g !== "semua" ? `title="${esc(t(F_GRUP_KET[g]))}"` : ""}>${g === "semua" ? t("Semua kelompok") : esc(t(F_GRUP[g]))} (${n[g]})</button>`).join("")}</div>
+        <div class="chips" role="group" aria-label="${t("Saringan cepat fundamental")}">${[["merah", "Tanpa tanda merah", "Tanpa tanda merah dari Analisa Fundamental"], ["rinci", "Laporan rinci", "Sembunyikan emiten bertanda data ringkas (Yahoo tanpa laporan keuangan rinci)"], ["mos", "MoS ≥ 20%", "Harga minimal 20% di bawah harga wajar"]]
+          .map(([kk, lbl, ket]) => `<button type="button" class="chip sans" data-fs="${kk}" aria-pressed="${!!G.saring[kk]}" title="${esc(t(ket))}">${t(lbl)}</button>`).join("")}</div>
         <select id="gabSektor" class="field" aria-label="${t("Sektor")}"><option value="">${t("Semua sektor")}</option>${sektor.map((s) => `<option value="${esc(s)}"${s === G.saring.sektor ? " selected" : ""}>${esc(sektorNm(s))}</option>`).join("")}</select>
         <input type="search" id="gabCari" placeholder="${t("Cari kode atau nama")}" value="${esc(G.saring.cari)}" aria-label="${t("Cari kode atau nama")}">
         <span class="muted" id="gabJumlah"></span>
@@ -173,11 +206,15 @@
       const k = b.dataset.k; G.urut = [k, G.urut[0] === k ? -G.urut[1] : k === "kode" || k === "grup" ? 1 : -1]; gambarTabel();
     }));
     // Chip kelompok: cukup tandai pilihan dan gambar ulang tabel (render penuh menghapus posisi gulir).
-    el.querySelectorAll(".gab-saring .chip").forEach((b) => b.addEventListener("click", () => {
+    el.querySelectorAll(".gab-saring .chip[data-grup]").forEach((b) => b.addEventListener("click", () => {
       G.saring.grup = b.dataset.grup;
-      el.querySelectorAll(".gab-saring .chip").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      el.querySelectorAll(".gab-saring .chip[data-grup]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       gambarTabel();
     }));
+    el.querySelectorAll(".gab-saring .chip[data-fs]").forEach((b) => b.addEventListener("click", () => {
+      const kk = b.dataset.fs; G.saring[kk] = !G.saring[kk]; b.setAttribute("aria-pressed", String(G.saring[kk])); gambarTabel();
+    }));
+    el.querySelector("#gabCsv").addEventListener("click", eksporCsv);
     el.querySelector("#gabSektor").addEventListener("change", (e) => { G.saring.sektor = e.target.value; gambarTabel(); });
     el.querySelector("#gabCari").addEventListener("input", (e) => { G.saring.cari = e.target.value; gambarTabel(); });
     el.querySelector("#gabLagi").addEventListener("click", () => { G.semua = true; gambarTabel(); });

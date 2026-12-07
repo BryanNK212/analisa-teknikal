@@ -28,7 +28,7 @@ from urllib.parse import quote
 
 import numpy as np
 
-VERSION = "1.4.4"
+VERSION = "1.4.5"
 NAN = float("nan")
 
 # =============================================================================
@@ -425,12 +425,26 @@ _YAHOO_TF = {"1h": ("60m", "730d"), "4h": ("60m", "730d"), "1d": ("1d", "5y"), "
              "15m": ("15m", "60d"), "30m": ("30m", "60d"), "5m": ("5m", "30d")}
 
 
+# Batas riwayat intraday Yahoo: 60m = 730 hari, 5m/15m/30m = 60 hari. Sejak Des 2026 Yahoo menolak range=730d
+# ("The requested range must be within the last 730 days"): rentangnya dibulatkan ke awal hari / tanggal
+# pencatatan sehingga melewati batas. Intraday kini diminta dengan period1/period2 eksplisit yang diberi jarak aman.
+YAHOO_HARI_INTRADAY = {"60m": 700, "30m": 55, "15m": 55, "5m": 25}
+
+
+def yahoo_awal_intraday(interval):
+    """Detik UNIX awal rentang intraday yang aman untuk Yahoo, atau None untuk interval harian ke atas."""
+    hari = YAHOO_HARI_INTRADAY.get(interval)
+    return int(datetime.now(timezone.utc).timestamp()) - hari * 86400 if hari else None
+
+
 def fetch_yahoo(code, tf="1d"):
     interval, rng = _YAHOO_TF.get(tf, ("1d", "5y"))
+    awal = yahoo_awal_intraday(interval)
+    rentang = (f"period1={awal}&period2={int(datetime.now(timezone.utc).timestamp())}" if awal else f"range={rng}")
     last_err = None
     for host in ("query1", "query2"):
         try:
-            j = _get_json(f"https://{host}.finance.yahoo.com/v8/finance/chart/{quote(code, safe='.-=')}?range={rng}&interval={interval}&includePrePost=false")
+            j = _get_json(f"https://{host}.finance.yahoo.com/v8/finance/chart/{quote(code, safe='.-=')}?{rentang}&interval={interval}&includePrePost=false")
             res = j["chart"]["result"][0]
             q = res["indicators"]["quote"][0]
             rows = [[t, o, h, l, c, v or 0] for t, o, h, l, c, v in
