@@ -469,8 +469,11 @@
 
   // "Seberapa andal skor ini?" — hasil uji_skor.py: return 20 hari sesudah tiap kelompok skor, per pasar.
   const ASET_MIN = 10;  // di bawah ini kesimpulan otomatis hanya ditulis sebagai petunjuk (hari-harinya tumpang tindih)
+  // U.mode === "ihsg": hasil `uji_skor.py --ihsg` (semua saham IDX yang lolos saringan, biaya sudah dipotong), ditampilkan di tab Pemindai IHSG.
   function ujiSkorHtml(U, mesin) {
     if (!U || !U.pasar) return "";
+    const ihsg = U.mode === "ihsg";
+    const ulang = ihsg ? `python3 uji_skor.py --ihsg${U.langkah > 1 ? " --langkah " + U.langkah : ""}` : "python3 uji_skor.py";
     const NAMA = { idx: t("Saham IDX"), us: t("Saham/ETF AS"), crypto: t("Kripto") };
     const kel = ((U.pasar.idx || U.pasar.semua || {}).h20 || {}).kelompok || [];
     const kepala = kel.map((k) => `<th class="r num">${esc(k.kelompok)}</th>`).join("");
@@ -491,10 +494,11 @@
     }).join("");
     return `<section class="ujiskor"><h2>${t("Seberapa andal skor ini?")} <span class="muted">${t("uji pada data lama · {dari} – {sampai}", { dari: esc(U.dari || ""), sampai: esc(U.sampai || "") })}</span></h2>
       <p class="muted">${t("Rata-rata perubahan harga 20 hari bursa sesudah skor berada di kelompok tertentu. Skor dihitung hanya dari data sampai hari itu.")}</p>
-      ${mesin && U.versi_mesin && mesin !== U.versi_mesin ? `<p class="down">${esc(t("Uji ini dibuat dengan mesin {a}, sedangkan mesin sekarang {b}. Hitung ulang: python3 uji_skor.py", { a: U.versi_mesin, b: mesin }))}</p>` : ""}
+      ${mesin && U.versi_mesin && mesin !== U.versi_mesin ? `<p class="down">${esc(t("Uji ini dibuat dengan mesin {a}, sedangkan mesin sekarang {b}. Hitung ulang: {cmd}", { a: U.versi_mesin, b: mesin, cmd: ulang }))}</p>` : ""}
       <div class="tbl-wrap"><table class="uji"><thead><tr><th>${t("Pasar")}</th>${kepala}<th class="r">${t("semua hari")}</th></tr></thead><tbody>${baris}</tbody></table></div>
       ${ujiKategoriHtml(U, NAMA)}${ujiRencanaHtml(U, NAMA)}${ujiBeliHtml(U, NAMA)}
-      <p class="hsisa">${t("Sampel hanya aset yang pernah dipindai, hari-harinya tumpang tindih, dan tanpa biaya transaksi: gambaran kasar, bukan bukti. Hitung ulang: python3 uji_skor.py")}</p></section>`;
+      <p class="hsisa">${ihsg ? esc(t("Semua saham IDX yang lolos saringan likuiditas pada hari itu ({n} saham), dicuplik tiap {l} hari bursa; biaya {b}% pulang-pergi sudah dipotong; hari-harinya tumpang tindih: gambaran kasar, bukan bukti. Hitung ulang: {cmd}", { n: U.aset, l: U.langkah || 1, b: num(U.biaya_pct || 0, 1), cmd: ulang }))
+        : t("Sampel hanya aset yang pernah dipindai, hari-harinya tumpang tindih, dan tanpa biaya transaksi: gambaran kasar, bukan bukti. Hitung ulang: python3 uji_skor.py")}</p></section>`;
   }
 
   // Uji per kategori sinyal: return 20 hari saat kategori itu bullish dikurangi saat bearish, per pasar.
@@ -558,6 +562,36 @@
     }).join("");
   }
 
+  // Posisi harga terhadap area beli (Pemindai IHSG, Gabungan). Hanya dari harga & area hasil pindai, dihitung di browser.
+  // jarak (%): 0 = di area · positif = harga perlu turun sejauh itu ke batas atas area · negatif = harga di bawah batas bawah.
+  function posisiArea(harga, area) {
+    if (kosong(harga) || !Array.isArray(area) || area.length < 2 || kosong(area[0]) || kosong(area[1]) || !(area[0] > 0)) return null;
+    const [lo, hi] = area;
+    if (harga >= lo && harga <= hi) return { k: "di", jarak: 0, lo, hi };
+    return harga > hi ? { k: "atas", jarak: (harga / hi - 1) * 100, lo, hi } : { k: "bawah", jarak: (harga / lo - 1) * 100, lo, hi };
+  }
+  // Kunci urut: di area dulu (skor beli tertinggi lebih dulu), lalu yang paling dekat dari atas, lalu di bawah area, lalu tanpa area.
+  function urutArea(harga, area, skorBeli) {
+    const p = posisiArea(harga, area);
+    if (!p) return 1e6;
+    return p.k === "di" ? -(skorBeli || 0) / 1000 : p.k === "atas" ? p.jarak : 500 + Math.abs(p.jarak);
+  }
+  function areaSel(harga, area) {
+    const p = posisiArea(harga, area);
+    if (!p) return `<span class="faint" title="${esc(t("Belum ada area beli (rencananya tunggu atau hindari)"))}">—</span>`;
+    const z = `${fp(p.lo, "idx")}–${fp(p.hi, "idx")}`;
+    if (p.k === "di") return `<span class="area-di" title="${esc(t("Harga saat pindai berada di area beli {z}", { z }))}">${t("Di area")}</span>`;
+    if (p.k === "atas") return `<span class="num" title="${esc(t("Harga perlu turun {x} untuk masuk area beli {z}", { x: pct(p.jarak, false), z }))}">↓ ${pct(p.jarak, false)}</span>`;
+    return `<span class="down" title="${esc(t("Harga di bawah area beli {z}: cek stop dulu", { z }))}">${t("Di bawah")}</span>`;
+  }
+  // Rupiah ringkas untuk nilai transaksi & saringan (Rp12,3 M · IDR 12.3B).
+  function rupiahRingkas(x) {
+    if (kosong(x) || !isFinite(x)) return "—";
+    const a = Math.abs(x);
+    if (B.en) return a >= 1e12 ? `IDR ${num(x / 1e12, 1)}T` : a >= 1e9 ? `IDR ${num(x / 1e9, 1)}B` : `IDR ${num(x / 1e6, 0)}M`;
+    return a >= 1e12 ? `Rp${num(x / 1e12, 1)} T` : a >= 1e9 ? `Rp${num(x / 1e9, 1)} M` : `Rp${num(x / 1e6, 0)} jt`;
+  }
+
   // Unduh CSV di browser (Pemindai IHSG, Gabungan). BOM supaya Excel membaca huruf non-ASCII; pemisah koma, desimal titik.
   function unduhCsv(namaFile, kepala, baris) {
     const sel = (v) => { const s = v == null ? "" : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -570,5 +604,5 @@
   }
   const angkaCsv = (v, n = 0) => (v == null || !isFinite(v) ? "" : Number(v).toFixed(n));
 
-  root.AT = { unduhCsv, angkaCsv, beliBadge, beliHtml, kelasBeli, esc, fp, num, pct, skorTxt, rp, cls, icon, sevIcon, biasIcon, renderPortofolio, KELAS, MINUS, urutTanda, tagTanda, sejakTanda, baru, tglPendek, sparkline, rsHtml, narasiHtml, dekatTag, aksiHtml, sikapPill, ist, sinyalHtml, poinSkor, ringkasAksi };
+  root.AT = { unduhCsv, angkaCsv, posisiArea, urutArea, areaSel, rupiahRingkas, ujiSkorHtml, beliBadge, beliHtml, kelasBeli, esc, fp, num, pct, skorTxt, rp, cls, icon, sevIcon, biasIcon, renderPortofolio, KELAS, MINUS, urutTanda, tagTanda, sejakTanda, baru, tglPendek, sparkline, rsHtml, narasiHtml, dekatTag, aksiHtml, sikapPill, ist, sinyalHtml, poinSkor, ringkasAksi };
 })(typeof window !== "undefined" ? window : globalThis);

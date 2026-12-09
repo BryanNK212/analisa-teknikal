@@ -1,5 +1,5 @@
-Analisa Teknikal - versi 07-12-2026 17:11 (3c762131d45c)
-Program 1.5 | mesin 1.4.5 | ekstensi 1.17
+Analisa Teknikal - versi 09-12-2026 14:33 (962e4cbd4f4d)
+Program 1.6 | mesin 1.4.5 | ekstensi 1.17
 
 Pembaruan otomatis: setiap kali peluncur dibuka, versi terbaru diambil dari GitHub (lihat rilis.json).
 Daftar pantau dan bahasa tetap (tersimpan di pengaturan.json). Ekstensi memuat ulang dirinya sendiri.

@@ -5,8 +5,8 @@
 (function (root) {
   "use strict";
   const B = root.ATB, t = B.t;
-  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, beliHtml, tglPendek, unduhCsv, angkaCsv } = root.AT;
-  const G = { cache: null, el: null, onOpen: null, saring: { grup: "semua", cari: "", sektor: "", merah: false, rinci: false, mos: false }, urut: ["grup", 1], buka: null, semua: false };
+  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, beliHtml, tglPendek, unduhCsv, angkaCsv, posisiArea, urutArea, areaSel, rupiahRingkas } = root.AT;
+  const G = { cache: null, el: null, onOpen: null, saring: { grup: "semua", cari: "", sektor: "", merah: false, rinci: false, mos: false, area: false }, urut: ["grup", 1], buka: null, semua: false };
   const waktu = (iso) => { try { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso || "—" : d.toLocaleString(B.lokalTanggal, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
 
   // ---------- teks & potongan tampilan fundamental ----------
@@ -66,6 +66,7 @@
     if (k === "tek") return r.tek ? r.tek.skor : -1e9;
     if (k === "mos") return r.fund && r.fund.mos != null ? r.fund.mos : -1e9;
     if (k === "chg") return r.tek && r.tek.chg != null ? r.tek.chg : -1e9;
+    if (k === "area") return r.tek ? urutArea(r.tek.harga, r.tek.area, sbeli(r)) : 2e6;
     return 0;
   }
   function saring(rows) {
@@ -75,7 +76,8 @@
       // Saringan cepat fundamental: saham tanpa hasil fundamental tidak lolos (kualitasnya tidak diketahui).
       && (!S.merah || (r.fund && !(r.fund.tanda || []).some((x) => x.level === "merah")))
       && (!S.rinci || (r.fund && !r.fund.ringkas))
-      && (!S.mos || (r.fund && r.fund.mos != null && r.fund.mos >= 0.2)));
+      && (!S.mos || (r.fund && r.fund.mos != null && r.fund.mos >= 0.2))
+      && (!S.area || (r.tek && (posisiArea(r.tek.harga, r.tek.area) || {}).k === "di")));
   }
   function barisUrut(d) {
     const [k, dir] = G.urut;
@@ -88,13 +90,13 @@
     const ang = angkaCsv;
     const kepala = ["Kode", "Nama", "Sektor", "Kelompok", "Baru masuk kandidat", "Skor fundamental", "Label fundamental", "Kualitas x harga",
       "MoS %", "Harga wajar", "Data ringkas", "Tanda merah fundamental", "Skor beli", "Label skor beli", "Skor teknikal", "Harga", "Perubahan %",
-      "Area beli bawah", "Area beli atas", "Stop", "Target 1", "S1", "R1", "Langkah (1D)"].map(t);
+      "Area beli bawah", "Area beli atas", "Jarak ke area beli %", "Stop", "Target 1", "S1", "R1", "Langkah (1D)"].map(t);
     const isi = barisUrut(d).map((r) => {
-      const f = r.fund || {}, k = r.tek || {}, sb = k.skor_beli || {}, a = k.area || [];
+      const f = r.fund || {}, k = r.tek || {}, sb = k.skor_beli || {}, a = k.area || [], pa = posisiArea(k.harga, k.area);
       return [r.kode, r.nama, r.sektor ? sektorNm(r.sektor) : "", t(F_GRUP[r.grup] || r.grup), r.kandidat_baru ? t("ya") : "",
         ang(f.skor), fTeks(F_LABEL, f.label), fTeks(F_KELAS, f.kelas), f.mos != null ? ang(f.mos * 100, 1) : "", ang(f.wajar),
         r.fund ? (f.ringkas ? t("ya") : t("tidak")) : "", (f.tanda || []).filter((x) => x.level === "merah").map((x) => x.teks).join(" | "),
-        ang(sb.skor), sb.label || "", ang(k.skor), ang(r.harga), ang(k.chg, 2), ang(a[0]), ang(a[1]), ang(k.stop), ang(k.t1), ang(k.s1), ang(k.r1),
+        ang(sb.skor), sb.label || "", ang(k.skor), ang(r.harga), ang(k.chg, 2), ang(a[0]), ang(a[1]), pa ? ang(pa.jarak, 1) : "", ang(k.stop), ang(k.t1), ang(k.s1), ang(k.r1),
         k.langkah || ""];
     });
     unduhCsv(`gabungan_${String((d.tek && d.tek.tanggal_bursa) || "").slice(0, 10) || "hasil"}.csv`, kepala, isi);
@@ -118,10 +120,11 @@
       <td class="r">${fundSel(f && { ...f, merah: (f.tanda || []).filter((x) => x.level === "merah").map((x) => x.teks) })}</td>
       <td class="gab-kelas">${f ? esc(fTeks(F_KELAS, f.kelas)) : `<span class="faint">—</span>`}</td>
       <td class="r">${tk ? beliBadge(tk.skor_beli) : `<span class="faint">—</span>`}</td>
+      <td class="r">${tk ? areaSel(tk.harga, tk.area) : `<span class="faint">—</span>`}</td>
       <td class="r">${tk ? `<span class="badge ${cls(tk.skor)}" title="${esc(tk.label || "")}">${skorTxt(tk.skor)}</span>` : `<span class="faint">—</span>`}</td>
       <td><span class="langkah1">${tk && tk.langkah ? "→ " + esc(tk.langkah) : ""}</span></td>
       <td>${tandaSel(r)}</td>
-    </tr>${G.buka === r.kode ? `<tr class="gab-detail"><td colspan="9">${detail(r)}</td></tr>` : ""}`;
+    </tr>${G.buka === r.kode ? `<tr class="gab-detail"><td colspan="10">${detail(r)}</td></tr>` : ""}`;
   }
   function detail(r) {
     const tk = r.tek;
@@ -140,6 +143,26 @@
         <div class="fund-aksi"><a class="btn small buka-fund" href="${esc(G.cache.url_fund)}#${encodeURIComponent(r.kode)}" data-kode="${esc(r.kode)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>`;
     return `<div class="gab-dua">${kiri}${kanan}</div><p class="note gab-ket">${esc(t(F_GRUP_KET[r.grup] || ""))}</p>`;
   }
+  // Banyak baris "Belum dinilai fundamental" biasanya karena saringan likuiditas Analisa Fundamental lebih ketat daripada
+  // Pemindai IHSG. Tunjukkan kedua saringan supaya sebabnya terlihat (8 Des 2026: 212 dari 273 saham, AF memakai "ketat").
+  const NAMA_SARINGAN = { longgar: "longgar", standar: "standar", ketat: "ketat", semua: "semua", kustom: "kustom" };
+  function ketSaringan(S) {
+    if (!S) return "";
+    return [S.nilai_rata20_min ? t("nilai transaksi rata-rata 20 hari ≥ {x}", { x: rupiahRingkas(S.nilai_rata20_min) }) : "",
+      S.harga_min ? t("harga ≥ Rp{x}", { x: num(S.harga_min, 0) }) : ""].filter(Boolean).join(", ");
+  }
+  function catatanSaringan(d, nTanpa) {
+    const fu = d.fund || {}, tk = d.tek || {};
+    if (!nTanpa || !tk.ada) return "";
+    const fs = fu.saringan_angka || null, ts = tk.saringan || null;
+    const lebihKetat = fs && ts && ((fs.nilai_rata20_min || 0) > (ts.nilai_rata20_min || 0) || (fs.harga_min || 0) > (ts.harga_min || 0));
+    const nama = fu.saringan && NAMA_SARINGAN[fu.saringan] ? t(NAMA_SARINGAN[fu.saringan]) : "";
+    const isi = lebihKetat
+      ? t("{n} saham hasil Pemindai IHSG belum dinilai fundamental: Analisa Fundamental memakai saringan {nama} ({fs}; {f} emiten), lebih ketat daripada Pemindai IHSG ({ts}). Agar lebih banyak saham dinilai, longgarkan saringan di pengaturan Analisa Fundamental.",
+        { n: nTanpa, nama: nama ? `“${nama}”` : "", fs: ketSaringan(fs), f: fu.lolos ?? fu.n, ts: ketSaringan(ts) })
+      : t("{n} saham hasil Pemindai IHSG belum dinilai fundamental (tidak lolos saringan Analisa Fundamental atau belum dipindai).", { n: nTanpa });
+    return `<p class="note gab-saringan">${icon("info", "sm")} ${esc(isi)}</p>`;
+  }
   function gambarTabel() {
     const el = G.el, d = G.cache;
     const [k, dir] = G.urut;
@@ -149,7 +172,7 @@
       const b = th.querySelector(".sort");
       if (b && b.dataset.k === k) th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort");
     });
-    el.querySelector("#tblGab tbody").innerHTML = rows.length ? rows.slice(0, batas).map(baris).join("") : `<tr class="empty-row"><td colspan="9">${t("Tidak ada saham untuk saringan ini.")}</td></tr>`;
+    el.querySelector("#tblGab tbody").innerHTML = rows.length ? rows.slice(0, batas).map(baris).join("") : `<tr class="empty-row"><td colspan="10">${t("Tidak ada saham untuk saringan ini.")}</td></tr>`;
     const lagi = el.querySelector("#gabLagi");
     lagi.hidden = rows.length <= batas;
     lagi.textContent = t("Tampilkan semua ({n})", { n: rows.length });
@@ -163,6 +186,7 @@
     }
     const A = d.ambang, n = { semua: d.baris.length, kandidat: 0, pantau: 0, trading: 0, lewati: 0, tanpa_tek: 0, tanpa_fund: 0 };
     d.baris.forEach((r) => n[r.grup]++);
+    const nArea = d.baris.filter((r) => r.tek && (posisiArea(r.tek.harga, r.tek.area) || {}).k === "di").length;
     const sektor = [...new Set(d.baris.map((r) => r.sektor).filter(Boolean))].sort((a, b) => sektorNm(a).localeCompare(sektorNm(b)));
     const tk = d.tek || {}, fu = d.fund || {};
     const meta = [tk.ada ? t("Teknikal: Pemindai IHSG {w} · {n} saham", { w: esc(waktu(tk.waktu)), n: esc(tk.lolos) }) : t("Pemindai IHSG belum pernah dijalankan."),
@@ -171,6 +195,7 @@
         <div class="act"><button type="button" class="btn" id="gabCsv" title="${esc(t("Unduh baris yang sedang tampil (sesuai saringan dan urutan tabel) sebagai CSV"))}">${t("Ekspor CSV")}</button><a class="btn buka-fund" href="${esc(d.url_fund)}" target="_blank" rel="noopener">${t("Buka Analisa Fundamental")} ↗</a></div></div>
       ${tk.basi ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Hasil Pemindai IHSG belum diperbarui sejak hari bursa terakhir; skor beli bisa sudah berubah. Jalankan Pindai IHSG.")}</p>` : ""}
       ${fu.harga_tanggal && (tk.final || tk.tanggal_bursa) && fu.harga_tanggal < (tk.final || tk.tanggal_bursa) ? `<p class="flat ihsg-peringatan">${icon("warn")} ${t("Harga fundamental masih per {f}, sedangkan Pemindai IHSG per {t}: MoS dan kelompok memakai harga lama. Buka Analisa Fundamental sekali; ia menilai ulang otomatis dengan harga terbaru tanpa internet (±3 detik).", { f: esc(tglIso(fu.harga_tanggal)), t: esc(tglIso(tk.final || tk.tanggal_bursa)) })}</p>` : ""}
+      ${catatanSaringan(d, n.tanpa_fund)}
       ${(() => {  // saham yang hari ini baru naik ke Kandidat beli (dibanding pindai hari bursa sebelumnya)
         const nb = d.baris.filter((r) => r.kandidat_baru).map((r) => r.kode);
         return nb.length ? `<p class="note gab-baru"><span class="tbaru">${t("Baru")}</span>${esc(t("{n} saham baru masuk Kandidat beli dibanding pindai {tgl}: {daftar}", { n: nb.length, tgl: tglIso(d.dasar_kandidat), daftar: nb.join(", ") }))}</p>` : "";
@@ -186,6 +211,7 @@
           .map((g) => `<button type="button" class="chip sans g-${g}" data-grup="${g}" aria-pressed="${G.saring.grup === g}" ${g !== "semua" ? `title="${esc(t(F_GRUP_KET[g]))}"` : ""}>${g === "semua" ? t("Semua kelompok") : esc(t(F_GRUP[g]))} (${n[g]})</button>`).join("")}</div>
         <div class="chips" role="group" aria-label="${t("Saringan cepat fundamental")}">${[["merah", "Tanpa tanda merah", "Tanpa tanda merah dari Analisa Fundamental"], ["rinci", "Laporan rinci", "Sembunyikan emiten bertanda data ringkas (Yahoo tanpa laporan keuangan rinci)"], ["mos", "MoS ≥ 20%", "Harga minimal 20% di bawah harga wajar"]]
           .map(([kk, lbl, ket]) => `<button type="button" class="chip sans" data-fs="${kk}" aria-pressed="${!!G.saring[kk]}" title="${esc(t(ket))}">${t(lbl)}</button>`).join("")}</div>
+        <div class="chips" role="group" aria-label="${t("Saringan cepat teknikal")}"><button type="button" class="chip sans" data-fs="area" aria-pressed="${!!G.saring.area}" title="${esc(t("Hanya saham yang harga pindainya sudah di dalam area beli"))}">${t("Di area beli")} (${nArea})</button></div>
         <select id="gabSektor" class="field" aria-label="${t("Sektor")}"><option value="">${t("Semua sektor")}</option>${sektor.map((s) => `<option value="${esc(s)}"${s === G.saring.sektor ? " selected" : ""}>${esc(sektorNm(s))}</option>`).join("")}</select>
         <input type="search" id="gabCari" placeholder="${t("Cari kode atau nama")}" value="${esc(G.saring.cari)}" aria-label="${t("Cari kode atau nama")}">
         <span class="muted" id="gabJumlah"></span>
@@ -197,13 +223,14 @@
         <th class="r"><button type="button" class="sort" data-k="fund" title="${esc(t("Skor fundamental 0–100 dari Analisa Fundamental (sorot angka untuk rinciannya)"))}">${t("Fund")}${icon("sort", "ar")}</button></th>
         <th><button type="button" class="sort" data-k="mos">${t("Kualitas × harga")}${icon("sort", "ar")}</button></th>
         <th class="r"><button type="button" class="sort" data-k="beli">${t("Beli")}${icon("sort", "ar")}</button></th>
+        <th class="r"><button type="button" class="sort" data-k="area" title="${esc(t("Posisi harga terhadap area beli: Di area, atau seberapa jauh harga perlu turun untuk masuk area"))}">${t("Ke area")}${icon("sort", "ar")}</button></th>
         <th class="r"><button type="button" class="sort" data-k="tek">${t("Teknikal")}${icon("sort", "ar")}</button></th>
         <th>${t("Langkah (1D)")}</th><th>${t("Tanda")}</th></tr></thead><tbody></tbody></table></div>
       <button type="button" class="btn small" id="gabLagi" hidden></button>
       <p class="hsisa">${t("Klik satu baris untuk melihat teknikal dan fundamental saham itu berdampingan. Teknikal dari hasil Pemindai IHSG (1D), fundamental dari hasil pindai Analisa Fundamental; tab ini tidak menarik data baru. Kandidat beli = fundamental ≥ {f} dan skor beli ≥ {b}; Pantau = fundamental kuat, teknikal belum; Trading saja = teknikal bagus, fundamental lemah; Lewati dulu = keduanya belum.", { f: num(A.fund_min, 0), b: num(A.beli_min, 0) })}
         ${t("Analisa otomatis, bukan rekomendasi investasi.")}</p>`;
     el.querySelectorAll("#tblGab .sort").forEach((b) => b.addEventListener("click", () => {
-      const k = b.dataset.k; G.urut = [k, G.urut[0] === k ? -G.urut[1] : k === "kode" || k === "grup" ? 1 : -1]; gambarTabel();
+      const k = b.dataset.k; G.urut = [k, G.urut[0] === k ? -G.urut[1] : k === "kode" || k === "grup" || k === "area" ? 1 : -1]; gambarTabel();
     }));
     // Chip kelompok: cukup tandai pilihan dan gambar ulang tabel (render penuh menghapus posisi gulir).
     el.querySelectorAll(".gab-saring .chip[data-grup]").forEach((b) => b.addEventListener("click", () => {

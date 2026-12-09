@@ -3,15 +3,9 @@
 (function (root) {
   "use strict";
   const B = root.ATB, t = B.t;
-  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, tglPendek, unduhCsv, angkaCsv } = root.AT;
-  const P = { data: null, saring: { baru: null, arah: "semua", beli: 0, cari: "" }, urut: ["baru", -1], semua: false, poll: null, onOpen: null, el: null };
-
-  function rupiah(x) {
-    if (x == null || !isFinite(x)) return "—";
-    const a = Math.abs(x);
-    if (B.en) return a >= 1e12 ? `IDR ${num(x / 1e12, 1)}T` : a >= 1e9 ? `IDR ${num(x / 1e9, 1)}B` : `IDR ${num(x / 1e6, 0)}M`;
-    return a >= 1e12 ? `Rp${num(x / 1e12, 1)} T` : a >= 1e9 ? `Rp${num(x / 1e9, 1)} M` : `Rp${num(x / 1e6, 0)} jt`;
-  }
+  const { esc, fp, num, pct, skorTxt, cls, icon, sevIcon, beliBadge, tglPendek, unduhCsv, angkaCsv, posisiArea, urutArea, areaSel, ujiSkorHtml } = root.AT;
+  const P = { data: null, saring: { baru: null, arah: "semua", beli: 0, area: false, cari: "" }, urut: ["baru", -1], semua: false, poll: null, onOpen: null, el: null };
+  const rupiah = root.AT.rupiahRingkas;
   const waktu = (iso) => { try { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(B.lokalTanggal, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); } catch { return iso; } };
   const ARAH = (f) => (f.level === "hijau" ? 1 : f.level === "merah" || f.level === "oranye" ? -1 : 0);
   const TAG = { volatil: ["Volatil", "ATR ≥ 8% harga: gerakan harian besar, risiko tinggi"], baru_lolos: ["Baru lolos", "Baru masuk saringan likuiditas dibanding pindai sebelumnya"] };
@@ -20,6 +14,7 @@
     if (k === "baru") return a.baru_n * 1000 + (a.skor_beli ? a.skor_beli.skor : 0);
     if (k === "beli") return a.skor_beli ? a.skor_beli.skor : -1;
     if (k === "kode") return a.kode;
+    if (k === "area") return urutArea(a.harga, a.area, a.skor_beli && a.skor_beli.skor);
     return a[k] == null ? -1e18 : a[k];
   }
 
@@ -37,6 +32,7 @@
       ${P.data.sumber_idx && P.data.sumber_idx.ringkasan ? `<td class="r num">${a.frek != null ? num(a.frek, 0) + "×" : "—"}${a.spread != null ? `<span class="delta faint" title="${t("Selisih bid–offer penutupan")}">spread ${num(a.spread, 1)}%</span>` : ""}</td>` : ""}
       <td class="r"><span class="badge ${cls(a.skor)}">${skorTxt(a.skor)}</span></td>
       <td class="r">${beliBadge(a.skor_beli)}</td>
+      <td class="r">${areaSel(a.harga, a.area)}</td>
       <td>${tampil.length ? tampil.map((f) => `<div class="sig${f.baru ? "" : " lama"}">${sevIcon(f.level)}<span class="t" title="${esc(f.teks)}">${f.baru ? `<span class="tbaru">${t("Baru")}</span>` : ""}${esc(f.teks)}</span></div>`).join("") : `<div class="sig lama"><span class="t faint">${t("Tidak ada tanda")}</span></div>`}${sisa > 0 ? `<span class="lagi" title="${esc(fl.filter((f) => !tampil.includes(f)).map((f) => f.teks).join("\n"))}">+${sisa}</span>` : ""}</td>
       <td><span class="langkah1">${a.langkah ? "→ " + esc(a.langkah) : ""}</span></td>
     </tr>`;
@@ -48,6 +44,7 @@
       if (q && !a.kode.includes(q)) return false;
       if (S.baru && !a.baru_n) return false;
       if (S.beli && !(a.skor_beli && a.skor_beli.skor >= S.beli)) return false;
+      if (S.area && !((posisiArea(a.harga, a.area) || {}).k === "di")) return false;
       if (S.arah !== "semua") {
         const f = (a.bendera || []).filter((x) => (S.baru ? x.baru : true));
         if (!f.some((x) => ARAH(x) === (S.arah === "naik" ? 1 : -1))) return false;
@@ -66,11 +63,11 @@
     if (!d) return;
     const g = angkaCsv;
     const kepala = ["Kode", "Harga", "Perubahan %", "Skor teknikal", "Label", "Tren", "Skor beli", "Label skor beli", "Nilai transaksi",
-      "Nilai rata-rata 20 hari", "S1", "R1", "Area beli bawah", "Area beli atas", "Stop", "Target 1", "Langkah (1D)", "Tanda baru", "Tanda"].map(t);
+      "Nilai rata-rata 20 hari", "S1", "R1", "Area beli bawah", "Area beli atas", "Jarak ke area beli %", "Stop", "Target 1", "Langkah (1D)", "Tanda baru", "Tanda"].map(t);
     const isi = barisUrut(d).map((a) => {
-      const sb = a.skor_beli || {}, z = a.area || [];
+      const sb = a.skor_beli || {}, z = a.area || [], pa = posisiArea(a.harga, a.area);
       return [a.kode, g(a.harga), g(a.chg, 2), g(a.skor), a.label || "", a.tren || "", g(sb.skor), sb.label || "", g(a.nilai), g(a.nilai20),
-        g(a.s1), g(a.r1), g(z[0]), g(z[1]), g(a.stop), g(a.t1), a.langkah || "", g(a.baru_n), (a.bendera || []).map((f) => f.teks).join(" | ")];
+        g(a.s1), g(a.r1), g(z[0]), g(z[1]), pa ? g(pa.jarak, 1) : "", g(a.stop), g(a.t1), a.langkah || "", g(a.baru_n), (a.bendera || []).map((f) => f.teks).join(" | ")];
     });
     unduhCsv(`pemindai_ihsg_${String(d.tanggal_bursa || "").slice(0, 10) || "hasil"}.csv`, kepala, isi);
   }
@@ -119,6 +116,7 @@
       return;
     }
     if (P.saring.baru == null) P.saring.baru = d.baru_total > 0;
+    const nArea = (d.aset || []).filter((a) => (posisiArea(a.harga, a.area) || {}).k === "di").length;
     const S = d.saringan || {};
     const ket = [S.nilai_rata20_min ? t("nilai transaksi rata-rata 20 hari ≥ {x}", { x: rupiah(S.nilai_rata20_min) }) : "", S.nilai_hari_ini_min ? t("hari ini ≥ {x}", { x: rupiah(S.nilai_hari_ini_min) }) : "",
       S.harga_min ? t("harga ≥ Rp{x}", { x: num(S.harga_min, 0) }) : "", S.hari_aktif_min ? t("aktif ≥ {x} dari 20 hari", { x: S.hari_aktif_min }) : "",
@@ -136,6 +134,8 @@
           <button type="button" class="chip sans" data-arah="turun" aria-pressed="${P.saring.arah === "turun"}">${t("Bearish")}</button>
           <span class="sep" aria-hidden="true"></span>
           ${[0, 40, 70, 80].map((x) => `<button type="button" class="chip sans" data-beli="${x}" aria-pressed="${P.saring.beli === x}">${x ? t("Skor beli ≥ {x}", { x }) : t("Semua skor beli")}</button>`).join("")}
+          <span class="sep" aria-hidden="true"></span>
+          <button type="button" class="chip sans" data-s="area" aria-pressed="${!!P.saring.area}" title="${esc(t("Hanya saham yang harga pindainya sudah di dalam area beli"))}">${t("Di area beli")} (${nArea})</button>
         </div>
         <input type="search" id="ihsgCari" placeholder="${t("Cari kode, mis. BBRI")}" value="${esc(P.saring.cari)}" aria-label="${t("Cari kode saham")}">
         <span class="muted" id="ihsgJumlah"></span>
@@ -147,18 +147,21 @@
         ${kolomFrek}
         <th class="r"><button type="button" class="sort" data-k="skor">${t("Skor")}${icon("sort", "ar")}</button></th>
         <th class="r"><button type="button" class="sort" data-k="beli">${t("Beli")}${icon("sort", "ar")}</button></th>
+        <th class="r"><button type="button" class="sort" data-k="area" title="${esc(t("Posisi harga terhadap area beli: Di area, atau seberapa jauh harga perlu turun untuk masuk area"))}">${t("Ke area")}${icon("sort", "ar")}</button></th>
         <th><button type="button" class="sort" data-k="baru">${t("Tanda")}${icon("sort", "ar")}</button></th>
         <th>${t("Langkah (1D)")}</th></tr></thead><tbody></tbody></table></div>
       <button type="button" class="btn small" id="ihsgLagi" hidden></button>
       <p class="hsisa">${t("Saringan")}: ${ket}${S.kecuali_papan && S.kecuali_papan.length && idx.daftar ? " · " + t("tanpa papan {p}", { p: esc(S.kecuali_papan.join(", ")) }) : ""}. ${tolak ? t("Tidak lolos") + ": " + tolak + "." : ""}
         ${idx.ringkasan ? "" : t("Frekuensi dan bid/offer dari IDX tidak bisa diambil saat ini, jadi saringan itu dilewati.")}
         ${j.otomatis ? t("Pindai otomatis sekali tiap hari bursa setelah {jam} WIB selama panel menyala.", { jam: esc(j.jam) }) : t("Pindai otomatis mati (pengaturan.json → ihsg_otomatis).")}
-        ${t("Analisa teknikal otomatis, bukan rekomendasi; saham likuiditas rendah tetap berisiko (spread lebar, mudah digerakkan).")}</p>`;
+        ${t("Analisa teknikal otomatis, bukan rekomendasi; saham likuiditas rendah tetap berisiko (spread lebar, mudah digerakkan).")}</p>
+      ${j.uji_skor && j.uji_skor.pasar ? `<details class="uji-ihsg"><summary>${t("Seberapa andal skor ini? Uji pada {n} saham IDX", { n: esc(j.uji_skor.aset) })} <span class="muted">· ${t("klik untuk membuka")}</span></summary>${ujiSkorHtml(j.uji_skor, d.mesin)}</details>` : ""}`;
     el.querySelectorAll("#tblIhsg .sort").forEach((b) => b.addEventListener("click", () => {
-      const k = b.dataset.k; P.urut = [k, P.urut[0] === k ? -P.urut[1] : k === "kode" ? 1 : -1]; gambarTabel();
+      const k = b.dataset.k; P.urut = [k, P.urut[0] === k ? -P.urut[1] : k === "kode" || k === "area" ? 1 : -1]; gambarTabel();
     }));
     el.querySelectorAll(".ihsg-saring .chip").forEach((b) => b.addEventListener("click", () => {
-      if (b.dataset.s) P.saring.baru = !P.saring.baru;
+      if (b.dataset.s === "baru") P.saring.baru = !P.saring.baru;
+      if (b.dataset.s === "area") P.saring.area = !P.saring.area;
       if (b.dataset.arah) P.saring.arah = b.dataset.arah;
       if (b.dataset.beli != null) P.saring.beli = +b.dataset.beli;
       render();

@@ -52,7 +52,7 @@ import ta_engine as te  # noqa: E402
 import wawasan as ws  # noqa: E402
 import bahasa as bh  # noqa: E402
 
-VERSI = "1.5"
+VERSI = "1.6"
 CHART_VERSI = "9"  # naikkan bila gaya chart PNG berubah, supaya semua chart digambar ulang sekali
 TICKER_KURS = "USDIDR=X"
 WIB = timezone(timedelta(hours=7))
@@ -549,9 +549,10 @@ def _sprite_ikon(web: Path) -> str:
     return ""
 
 
-def muat_uji_skor() -> dict | None:
-    """output/uji_skor.json dari `python3 uji_skor.py` (backtest skor), atau None."""
-    p = FOLDER / "output" / "uji_skor.json"
+def muat_uji_skor(nama: str = "uji_skor.json") -> dict | None:
+    """output/uji_skor.json dari `python3 uji_skor.py` (backtest skor), atau None.
+    nama="uji_skor_ihsg.json": hasil `uji_skor.py --ihsg` (semua saham IDX), ditampilkan di tab Pemindai IHSG."""
+    p = FOLDER / "output" / nama
     try:
         return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
     except (OSError, ValueError):

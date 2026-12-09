@@ -779,3 +779,12 @@ body.embed .arti { right: var(--s3); width: calc(100% - 16px); }
 #vBeli { margin-top: var(--s4); padding-top: var(--s4); border-top: 1px solid var(--line); }
 .konf { line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; } }
+
+/* 8 Des 2026: posisi harga terhadap area beli (Pemindai IHSG, Gabungan), catatan saringan Gabungan, uji skor IHSG. */
+.area-di { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 10px; font: 600 var(--fs-xs)/1 var(--sans); color: var(--bull-ink); background: var(--bull-bg); white-space: nowrap; }
+.gab-saringan { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 var(--s3); }
+.gab-saringan .ico { flex: none; margin-top: 2px; }
+.uji-ihsg { margin-top: var(--s5); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.uji-ihsg > summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-sm); width: max-content; max-width: 100%; }
+.uji-ihsg > summary:hover { color: var(--text); }
+.uji-ihsg[open] > summary { margin-bottom: var(--s3); }

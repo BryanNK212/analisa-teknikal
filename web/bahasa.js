@@ -9,6 +9,26 @@
   "use strict";
   const EN = {
     // ---------- tab Gabungan (teknikal + Analisa Fundamental; Cek aset & Pemindai IHSG tetap murni teknikal) ----------
+    // 8 Des 2026: posisi harga terhadap area beli (Pemindai IHSG & Gabungan), catatan saringan Gabungan, uji skor IHSG
+    "Di area": "In zone",
+    "Di bawah": "Below",
+    "Ke area": "To zone",
+    "Jarak ke area beli %": "Distance to buy zone %",
+    "Belum ada area beli (rencananya tunggu atau hindari)": "No buy zone yet (the plan is wait or avoid)",
+    "Harga saat pindai berada di area beli {z}": "The price at scan time is inside the buy zone {z}",
+    "Harga perlu turun {x} untuk masuk area beli {z}": "The price needs to fall {x} to enter the buy zone {z}",
+    "Harga di bawah area beli {z}: cek stop dulu": "The price is below the buy zone {z}: check the stop first",
+    "Hanya saham yang harga pindainya sudah di dalam area beli": "Only stocks whose scan price is already inside the buy zone",
+    "Posisi harga terhadap area beli: Di area, atau seberapa jauh harga perlu turun untuk masuk area": "Price versus the buy zone: In zone, or how far the price needs to fall to enter it",
+    "Saringan cepat teknikal": "Quick technical filters",
+    "Seberapa andal skor ini? Uji pada {n} saham IDX": "How reliable is this score? Test on {n} IDX stocks",
+    "klik untuk membuka": "click to open",
+    "Semua saham IDX yang lolos saringan likuiditas pada hari itu ({n} saham), dicuplik tiap {l} hari bursa; biaya {b}% pulang-pergi sudah dipotong; hari-harinya tumpang tindih: gambaran kasar, bukan bukti. Hitung ulang: {cmd}":
+      "All IDX stocks that passed the liquidity filter on that day ({n} stocks), sampled every {l} trading days; {b}% round-trip cost already deducted; the days overlap: a rough picture, not proof. Recalculate: {cmd}",
+    "{n} saham hasil Pemindai IHSG belum dinilai fundamental: Analisa Fundamental memakai saringan {nama} ({fs}; {f} emiten), lebih ketat daripada Pemindai IHSG ({ts}). Agar lebih banyak saham dinilai, longgarkan saringan di pengaturan Analisa Fundamental.":
+      "{n} stocks from the IHSG Scanner have no fundamental rating: Fundamental Analysis uses the {nama} filter ({fs}; {f} companies), stricter than the IHSG Scanner ({ts}). To rate more stocks, loosen the filter in the Fundamental Analysis settings.",
+    "{n} saham hasil Pemindai IHSG belum dinilai fundamental (tidak lolos saringan Analisa Fundamental atau belum dipindai).": "{n} stocks from the IHSG Scanner have no fundamental rating (they did not pass the Fundamental Analysis filter or have not been scanned).",
+    "longgar": "loose", "standar": "standard", "ketat": "strict", "semua": "all", "kustom": "custom",
     // 4 Des 2026: saringan cepat, penanda Baru, ekspor CSV
     "Nilai rata-rata 20 hari": "20-day average value",
     "Saringan cepat fundamental": "Quick fundamental filters",
@@ -257,7 +277,7 @@
     "Skor gabungan = rata-rata tertimbang ({ket}). Level saran dari timeframe 1D. Rencana otomatis adalah peta level, bukan sinyal pasti: di uji data lama hasil rata-ratanya belum positif.":
       "Combined score = weighted average ({ket}). Suggestion levels come from the 1D timeframe. The automatic plan is a map of levels, not a sure signal: in the back-test its average result is not yet positive.",
     "Sampel kecil ({n} aset), anggap petunjuk saja:": "Small sample ({n} assets), treat as a hint only:",
-    "Uji ini dibuat dengan mesin {a}, sedangkan mesin sekarang {b}. Hitung ulang: python3 uji_skor.py": "This test was made with engine {a}, the current engine is {b}. Recalculate: python3 uji_skor.py",
+    "Uji ini dibuat dengan mesin {a}, sedangkan mesin sekarang {b}. Hitung ulang: {cmd}": "This test was made with engine {a}, the current engine is {b}. Recalculate: {cmd}",
     "rata-rata R": "average R", "rugi kena stop": "loss at stop",
     "Hasil rata-rata per rencana dalam R (1R = jarak ke Stop), sebelum biaya. Di bawah 0 = rencana ini rugi rata-rata.": "Average result per plan in R (1R = distance to the Stop), before costs. Below 0 = this plan loses on average.",
     "Rata-rata rugi saat kena Stop. Lebih dalam dari −1R karena keluar di close/gap, bukan tepat di Stop.": "Average loss when the Stop is hit. Deeper than −1R because the exit is at the close/gap, not exactly at the Stop.",

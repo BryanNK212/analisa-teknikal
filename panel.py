@@ -822,6 +822,14 @@ def _angka(x):
     return x if math.isfinite(x) else None
 
 
+def _saringan_angka(s) -> dict | None:
+    """Angka saringan likuiditas (nilai_rata20_min, harga_min, ...) dari ihsg.json / fundamental.json, hanya angka."""
+    if not isinstance(s, dict):
+        return None
+    out = {str(k): _angka(v) for k, v in s.items() if k in ("nilai_rata20_min", "harga_min", "hari_aktif_min", "bar_min")}
+    return {k: v for k, v in out.items() if v is not None} or None
+
+
 def baca_fundamental() -> dict:
     folder = _folder_fundamental()
     if folder is None:
@@ -857,8 +865,12 @@ def baca_fundamental() -> dict:
             pil = baris[k]["pilar"]
             baris[k]["pilar"] = {str(kk): _angka(v) for kk, v in pil.items()} if isinstance(pil, dict) else {}
             baris[k]["tanda"] = tanda
+        # Saringan likuiditas Analisa Fundamental: ditampilkan di tab Gabungan bila lebih ketat daripada Pemindai IHSG
+        # (sebab utama baris "Belum dinilai fundamental"). Hanya nama yang dikenal dan angka yang diteruskan.
+        nama_sr = d.get("saringan") if d.get("saringan") in ("longgar", "standar", "ketat", "semua", "kustom") else None
         data = {"ada": bool(baris), "waktu": d.get("waktu"), "harga_tanggal": d.get("harga_tanggal"),
-                "harga_waktu": d.get("harga_waktu"), "url": URL_FUND, "baris": baris}
+                "harga_waktu": d.get("harga_waktu"), "url": URL_FUND, "baris": baris,
+                "saringan": nama_sr, "saringan_angka": _saringan_angka(d.get("saringan_angka")), "lolos": _angka(d.get("lolos"))}
     _FUND.update(kunci=kunci, data=data)
     return {**data, **ambang_gabungan()}
 
@@ -937,8 +949,10 @@ def gabungan_data(bahasa: str) -> dict:
         baris.append(r)
     baris.sort(key=lambda r: (GRUP_URUT[r["grup"]], -((r.get("fund") or {}).get("skor") or 0) - (((r.get("tek") or {}).get("skor_beli") or {}).get("skor") or 0)))
     return {"ok": True, "ada": True, "baris": baris, "ambang": ambang_gabungan(), "url_fund": F["url"],
-            "fund": {"waktu": F["waktu"], "harga_tanggal": F.get("harga_tanggal"), "harga_waktu": F.get("harga_waktu"), "n": len(F["baris"])},
+            "fund": {"waktu": F["waktu"], "harga_tanggal": F.get("harga_tanggal"), "harga_waktu": F.get("harga_waktu"), "n": len(F["baris"]),
+                     "saringan": F.get("saringan"), "saringan_angka": F.get("saringan_angka"), "lolos": F.get("lolos")},
             "tek": {"ada": bool(td), "waktu": td.get("waktu"), "tanggal_bursa": td.get("tanggal_bursa"), "lolos": _angka(td.get("lolos")), "basi": basi,
+                    "saringan": _saringan_angka(td.get("saringan")),
                     "final": _tanggal_final(td.get("tanggal_bursa"), td.get("waktu"))},
             "status": T.get("status"), "dasar_kandidat": dasar if beli_lalu else None}
 
@@ -1119,7 +1133,13 @@ class Penangan(BaseHTTPRequestHandler):
             if u.path == "/api/riwayat":
                 return self._json(riwayat(qs.get("q", ""), qs.get("tf", "1d"), qs.get("pasar"), bahasa))
             if u.path == "/api/ihsg":
-                return self._json(ihsg_data(bahasa) if qs.get("status") != "1" else {"ok": True, "status": ihsg_status(), "ringkas": ihsg_ringkas()})
+                if qs.get("status") == "1":
+                    return self._json({"ok": True, "status": ihsg_status(), "ringkas": ihsg_ringkas()})
+                data = ihsg_data(bahasa)
+                uji = tk.muat_uji_skor("uji_skor_ihsg.json")  # hasil `uji_skor.py --ihsg`: statistik pasar, bukan data portofolio
+                if uji and uji.get("mode") == "ihsg":
+                    data["uji_skor"] = uji
+                return self._json(data)
             if u.path == "/api/gabungan":
                 if self._dari_analisa():
                     return self._kirim(403, b"tab Gabungan hanya di panel utama", "text/plain")
